@@ -32,6 +32,7 @@ const fs = require('node:fs');
       assert.match(await text('date'), /10\. maí 2026/i);
 
       const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundImage);
+      await page.locator('[data-theme-choice="sand"]').click();
       const initialBackground = await background();
       const themes = ['night', 'sand', 'ocean'];
       for (const theme of themes) {
