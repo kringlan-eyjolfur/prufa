@@ -57,6 +57,9 @@ jobs:
           issue=$(grep -Eio '((fix(e[sd])?|close[sd]?|resolve[sd]?)|issue) #[0-9]+' <<<"$body" \
             | grep -Eo '[0-9]+' | head -1 || true)
           if [ -n "$issue" ]; then
-            gh issue reopen "$issue" --repo "$GITHUB_REPOSITORY" --comment \
-              "Útgáfan var staðfest á $SITE; Issue heldur áfram opið sem release-historía."
+            state=$(gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json state --jq '.state')
+            if [ "$state" = CLOSED ]; then
+              gh issue reopen "$issue" --repo "$GITHUB_REPOSITORY" --comment \
+                "Útgáfan var staðfest á https://prufa.kringlan.is; Issue heldur áfram opið sem release-historía."
+            fi
           fi
