@@ -23,7 +23,7 @@ Repository variables:
 
 - `OPENHANDS_LLM_MODEL`: valið og samþykkt líkan, skylt;
 - `OPENHANDS_LLM_BASE_URL`: valfrjáls base URL ef lykillinn notar annan endapunkt;
-- `OPENHANDS_MAX_ITERATIONS`: 1–50, sjálfgef­ið 30;
+- `OPENHANDS_MAX_ITERATIONS`: 1–50, sjálfgefið 30;
 - `OPENHANDS_MAX_OUTPUT_TOKENS`: 512–16000, sjálfgefið 6000;
 - `OPENHANDS_MAX_BUDGET_USD`: stærra en 0 og mest 1.00, sjálfgefið 0.50.
 
@@ -46,7 +46,7 @@ grein og PR.
 ## Endurræsing og idempotency
 
 Hvert Issue með PR er ekki tekið aftur. Ný run með sömu merkingu stöðvast ef opið
-ellegar lokað PR vísar í `Issue #N`. Ef branchinn er þegar til staðar er ekki
+eða lokað PR vísar í `Issue #N`. Ef branchinn er þegar til staðar er ekki
 skrifað yfir hana. Notið `workflow_dispatch` með Issue-númeri sem eina örugga
 handvirka endurræsingu fyrir bilun eða fyrri stöðu sem tapaðist.
 
