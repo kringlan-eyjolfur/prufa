@@ -1,9 +1,12 @@
+---
+---
 <!DOCTYPE html>
 <html lang="is">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#071d49">
+    <meta name="source-commit" content="{{ site.github.build_revision }}">
     <title>Kringlan – prufusíða</title>
     <style>
         :root { color-scheme: light; --navy: #071d49; --navy-soft: #0d2d68; --surface: #f7fafb; --card: #ffffff; --text: #13213d; --muted: #5d687c; --accent: #0c7c78; --accent-2: #a7ded5; --line: #d8e1e8; --shadow: 0 1.5rem 4rem rgba(7, 29, 73, .18); }
@@ -13,7 +16,8 @@
         .shell { width: min(100% - 2rem, 76rem); margin-inline: auto; padding: clamp(1rem, 4vw, 3rem) 0; }
         header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; color: #fff; margin-bottom: clamp(2rem, 6vw, 4rem); }
         h1 { margin: 0; font-size: clamp(1rem, 2vw, 1.25rem); letter-spacing: .01em; }
-        .version { padding: .35rem .7rem; border: 1px solid rgba(255, 255, 255, .55); border-radius: 999px; font-size: .85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .release { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem .7rem; }
+        .version, .commit { padding: .35rem .7rem; border: 1px solid rgba(255, 255, 255, .55); border-radius: 999px; font-size: .85rem; font-weight: 700; font-variant-numeric: tabular-nums; }
         main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
         .card { background: var(--card); border: 1px solid var(--line); border-radius: clamp(1.25rem, 3vw, 2rem); box-shadow: var(--shadow); }
         .clock-card { min-height: 25rem; display: grid; place-content: center; padding: clamp(2rem, 7vw, 5rem) 1.25rem; text-align: center; overflow: hidden; }
@@ -28,17 +32,26 @@
         button { min-height: 2.8rem; padding: .7rem 1rem; border: 2px solid var(--accent); border-radius: .75rem; background: var(--card); color: var(--text); font: inherit; font-weight: 750; cursor: pointer; }
         #test { background: var(--accent); color: #fff; }
         button:hover { filter: brightness(.96); }
-        button:focus-visible { outline: 3px solid #ffbf47; outline-offset: 3px; }
+        button:focus-visible { outline: 3px solid #00214f; outline-offset: 3px; }
         #result { min-height: 1.6rem; margin: 0; color: var(--muted); font-weight: 700; }
         #result[data-state="pass"] { color: var(--accent); }
         #result[data-state="fail"] { color: #c52d42; }
+        body.dark .eyebrow, body.dark #result[data-state="pass"] { color: #70d8ce; }
+        body.dark #result[data-state="fail"] { color: #ff9eae; }
+        body.dark button:focus-visible { outline-color: #ffd166; }
         @media (min-width: 52rem) { main { grid-template-columns: minmax(0, 1.6fr) minmax(18rem, .8fr); } }
         @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
     </style>
 </head>
 <body>
     <div class="shell">
-        <header><h1>Kringlan – prufusíða</h1><span class="version" data-testid="version">v0.2.0</span></header>
+        <header>
+            <h1>Kringlan – prufusíða</h1>
+            <div class="release">
+                <span class="version" data-testid="version">v0.2.0</span>
+                <span class="commit" data-testid="source-commit">commit {{ site.github.build_revision | slice: 0,7 }}</span>
+            </div>
+        </header>
         <main>
             <section class="card clock-card" aria-labelledby="clock-label"><p class="eyebrow" id="clock-label">Tími á Íslandi</p><div id="clock" aria-live="off"></div><div id="date"></div></section>
             <section class="card status-card" aria-labelledby="test-title">
@@ -68,7 +81,6 @@
             const isDark = themeButton.getAttribute('aria-pressed') === 'true';
             document.body.classList.toggle('dark', !isDark);
             themeButton.setAttribute('aria-pressed', String(!isDark));
-            themeButton.textContent = isDark ? 'Dökkt þema' : 'Ljóst þema';
         }
         function testClock() {
             const validTime = /^\d{2}:\d{2}:\d{2}$/.test(clockElement.textContent);

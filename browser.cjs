@@ -3,25 +3,24 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
 (async () => {
+  const sourceCommit = process.env.GITHUB_SHA || '0000000000000000000000000000000000000000';
+  const html = fs.readFileSync(process.argv[2] || 'index.html', 'utf8')
+    .replaceAll('{{ site.github.build_revision | slice: 0,7 }}', sourceCommit.slice(0, 7))
+    .replaceAll('{{ site.github.build_revision }}', sourceCommit);
   const browser = await chromium.launch({ channel: 'msedge', headless: true, chromiumSandbox: true });
   try {
     for (const width of [320, 1440]) {
-      const page = await browser.newPage({
-        viewport: { width, height: 900 },
-        timezoneId: 'Asia/Tokyo'
-      });
+      const page = await browser.newPage({ viewport: { width, height: 900 }, timezoneId: 'Asia/Tokyo' });
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
-      await page.route('**/*', route => {
-        errors.push('network request detected');
-        return route.abort();
-      });
+      await page.route('**/*', route => { errors.push('network request detected'); return route.abort(); });
       await page.clock.install({ time: new Date('2026-05-09T23:59:57Z') });
-      await page.setContent(fs.readFileSync(process.argv[2] || 'index.html', 'utf8'));
+      await page.setContent(html);
 
       const text = id => page.locator(`#${id}`).innerText();
       assert.equal(await page.locator('h1').innerText(), 'Kringlan – prufusíða');
       assert.equal(await page.getByTestId('version').innerText(), 'v0.2.0');
+      assert.equal(await page.getByTestId('source-commit').innerText(), `commit ${sourceCommit.slice(0, 7)}`);
       assert.equal(await page.getByText('Nú er komið árið 2027').isVisible(), true);
       assert.match(await text('clock'), /^23:59:/);
       assert.match(await text('date'), /9\. maí 2026/i);
@@ -34,6 +33,7 @@ const fs = require('node:fs');
       const lightBackground = await background();
       await page.click('#theme');
       assert.equal(await page.locator('#theme').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('#theme').innerText(), 'Dökkt þema');
       assert.notEqual(await background(), lightBackground);
       await page.locator('#theme').focus();
       await page.keyboard.press('Space');
@@ -53,8 +53,10 @@ const fs = require('node:fs');
       assert.match(await text('result'), /stóðst/i);
 
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-      assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').media.length > 0), true);
       assert.equal(await page.locator('#test').evaluate(element => element.matches(':focus-visible')), true);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      assert.equal(await page.evaluate(() => getComputedStyle(document.body).transitionDuration), '0s');
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
       assert.deepEqual(errors, []);
 
       console.log(`${width} PASS`);
@@ -63,7 +65,4 @@ const fs = require('node:fs');
   } finally {
     await browser.close();
   }
-})().catch(error => {
-  console.error(error);
-  process.exitCode = 1;
-});
+})().catch(error => { console.error(error); process.exitCode = 1; });

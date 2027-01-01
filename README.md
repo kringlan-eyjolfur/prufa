@@ -18,6 +18,7 @@ Hún er ekki staging fyrir Forms, Ticket, Azure eða Cloudflare.
 - Hýsing: GitHub Pages
 - Útgáfa undir yfirferð: `v0.2.0`
 - Númer sýnilegt í síðu: `v0.2.0`
+- Source commit: birtur í síðunni út frá Pages build revision
 - Lokapróf: `Nú er komið árið 2027`
 
 Síðan er sjálfstæð HTML/CSS/JavaScript síða án smíðaskrefs, ytra API-kalls,
@@ -29,7 +30,7 @@ myndasafns, leturhýsingar, backend eða framleiðslulausnar.
 - Aðgengileg stjórntæki, lyklaborðsfókus og ljós/dökk þema.
 - Raunverulegt próf á sýndum tíma og dagsetningu.
 - Responsive stjórnborð fyrir 320 px og skjáborð.
-- Sýnir „Nú er komið árið 2027“ og núverandi útgáfu.
+- Sýnir „Nú er komið árið 2027“, útgáfu og source commit.
 
 ## OpenHands Cloud verkferli
 
@@ -48,8 +49,8 @@ vinnureglur eru í [`AGENTS.md`](AGENTS.md).
 
 `.github/workflows/prufa-ci.yml` notar Node.js 26 og Playwright með Microsoft
 Edge. Prófið hindrar ytri netbeiðnir og staðfestir klukku yfir miðnætti, þemu
-með mús og lyklaborði, bilanaskráningu, focus, overflow, útgáfunúmer og
-2027-texta.
+með mús og lyklaborði, bilanaskráningu, focus, overflow, reduced motion,
+útgáfunúmer, source commit og 2027-texta.
 
 Skýprófið notar GitHub Actions. Það notar hvorki staðbundið Ollama, greidd
 AI-API, Azure, Cloudflare né annað backend.
@@ -60,5 +61,5 @@ AI-API, Azure, Cloudflare né annað backend.
 2. Samþykkja PR handvirkt.
 3. Sameina í `main` aðeins eftir útgáfusamþykki.
 4. Staðfesta Pages build, HTTPS, `v0.2.0` og „Nú er komið árið 2027“ á léninu.
-5. Við bilun afturkalla síðasta græna Pages commit á `main` með venjulegum PR.
+5. Við bilun opna rollback PR sem endurheimtir síðustu sannreyndu grænu útgáfu.
 6. Breyta aldrei DNS eða `CNAME` sem hluta af rollback.

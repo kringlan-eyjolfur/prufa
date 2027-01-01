@@ -1,5 +1,5 @@
 name: OpenHands Cloud verk
-about: Afmörkuð vinna á prufusíðunni með skýja-PR og GitHub Actions sönnun.
+description: Afmörkuð vinna á prufusíðunni með skýja-PR og GitHub Actions sönnun.
 title: "OpenHands: <verk>"
 labels:
   - enhancement
