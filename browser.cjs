@@ -19,7 +19,7 @@ const fs = require('node:fs');
 
       const text = id => page.locator(`#${id}`).innerText();
       assert.equal(await page.locator('h1').innerText(), 'Kringlan – prufusíða');
-      assert.equal(await page.getByTestId('version').innerText(), 'v0.26');
+      assert.equal(await page.getByTestId('version').innerText(), 'v0.27');
       assert.equal(await page.getByTestId('source-commit').innerText(), `commit ${sourceCommit.slice(0, 7)}`);
       assert.equal(await page.getByText('Nú er komið árið 2027').isVisible(), true);
       assert.equal(await page.getByRole('heading', { name: 'Útgáfupróf 0.26' }).isVisible(), true);
