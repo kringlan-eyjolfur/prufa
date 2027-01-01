@@ -11,6 +11,7 @@ on:
         type: number
 
 permissions:
+  actions: write
   contents: write
   issues: write
   pull-requests: write
@@ -109,7 +110,7 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.eligible == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
       ISSUE_TITLE: ${{ needs.prepare.outputs.issue_title }}
@@ -175,6 +176,7 @@ jobs:
         id: agent
         if: steps.config.outputs.handoff != 'true'
         continue-on-error: true
+        timeout-minutes: 17
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
         run: |
@@ -187,6 +189,7 @@ jobs:
           steps.config.outputs.handoff != 'true' &&
           steps.agent.outcome == 'success'
         continue-on-error: true
+        timeout-minutes: 2
         run: |
           set -euo pipefail
           git diff --check
@@ -255,6 +258,7 @@ jobs:
             --base main --head "$branch" \
             --title "OpenHands: $ISSUE_TITLE" \
             --body-file /tmp/openhands-pr-body.md)
+          gh workflow run prufa-ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
           printf 'url=%s\n' "$pr_url" >> "$GITHUB_OUTPUT"
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**PARTIAL — OpenHands opnaði PR.**
 
