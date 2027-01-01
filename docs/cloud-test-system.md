@@ -8,8 +8,8 @@ OpenHands, ekki kerfishluti Forms eða Ticket.
 
 Kerfið sannreynir heilt verkferli:
 
-GitHub Issue → OpenHands Cloud → eigin grein → PR → GitHub Actions CI →
-mannlegt samþykki → `main` → GitHub Pages → `prufa.kringlan.is`.
+GitHub Issue → tilgreindur skýjaagent → eigin grein → PR → GitHub Actions CI →
+sjálfvirkt release gate → `main` → GitHub Pages → `prufa.kringlan.is`.
 
 ## Innviðir
 
@@ -36,16 +36,17 @@ mannlegt samþykki → `main` → GitHub Pages → `prufa.kringlan.is`.
 
 ## OpenHands Cloud
 
-Issue má innihalda eina afmarkaða kröfu. OpenHands Cloud vinnur í sérstakri grein
-og skráir niðurstöðu í PR. GitHub Copilot Cloud má fylgja sömu reglunni en má ekki
-opna tvítekinn PR. OpenHands Cloud hefur ekki heimild til að sameina, loka Issue,
-breyta Pages/DNS eða gefa út.
+Issue má innihalda eina afmarkaða kröfu, þarf `ready` og nákvæmlega eitt
+`execution:`-merki. OpenHands Cloud vinnur á tilgreindri leið; GitHub Copilot
+cloud agent má forrita þegar eigandi velur það sérstaklega. Agent opnar PR en
+sameinar ekki sjálfur, breytir ekki Pages/DNS og gefur ekki út.
 
 Skyldir sönnunargögn:
 
 - Issue og PR tengd;
 - head commit SHA;
 - GitHub Actions URL og niðurstaða;
+- sjálfvirkt release-gate og Pages-build URL;
 - próf við 320/1440 px;
 - útgáfunúmer og 2027-texti;
 - staða Pages og HTTPS eftir sameiningu;
@@ -80,8 +81,10 @@ verkefnið er þróun stöðvuð og PR merkt `BLOCKED` þar til Eyjólfur samþy
 1. checkout;
 2. Node.js 26;
 3. `playwright-core@1.66.1`;
-4. Microsoft Edge í GitHub runner;
-5. `node browser.cjs index.html`.
+4. Release-gate shell próf;
+5. Microsoft Edge á GitHub runner þegar til staðar, annars uppsetning með allt
+   að þremur tilraunum;
+6. `node browser.cjs index.html`.
 
 Prófið staðfestir:
 
@@ -98,13 +101,23 @@ Prófið staðfestir:
 
 Útgáfa er ekki tilbúin nema öll skilyrði standist:
 
-- PR inniheldur aðeins afmarkaðan v0.2.0 umfang;
+- PR hefur `openhands/*` eða `copilot/*` grein, base `main`, breytist ekki eftir
+  græna CI-run og titillinn byrji ekki á `[WIP]` (workflow bíður mest 5 mínútur);
 - `Prufa CI` er grænt;
-- yfirferð hefur engin óleyst öryggis-, heimildar- eða gagnatap-atriði;
-- Eyjólfur samþykkir sameiningu og útgáfu;
-- eftir sameiningu er Pages build grænn;
-- `https://prufa.kringlan.is` sýnir `v0.2.0` og 2027-textann;
+- Issue er opið, merkt `ready`, hefur nákvæmlega eitt gilt `execution:`-merki
+  og er ekki `blocked`; PR er heldur ekki `blocked`;
+- PR vísar í nákvæmlega eitt Issue með `Issue #N` eða
+  `Closes/Fixes/Resolves #N` (há-/lágstafir skipta ekki máli);
+- breytingar á `.github/`, `AGENTS.md`, `CNAME` eða tómt PR eru alltaf hafnað;
+- PR er mergeable og aðeins heimilar skráarbreytingar eru í honum;
+- workflow merkir draft PR ready, síðan squash-merges með staðfestum head SHA;
+- ef Issue lokast vegna merge er hún opnuð aftur áður en Pages er staðfest;
+- eftir merge biður workflow Pages um build og lifandi síða sýnir version, merge
+  SHA og 2027-textann;
 - HTTPS/CNAME eru enn óbreytt.
+
+Breytingar á workflowum mega aldrei sameinast sjálfvirkt. Þar sem þessi breyting
+uppfærir workflows og `AGENTS.md` þarf eigandi að sameina þennan PR sjálfur.
 
 ## Rollback
 

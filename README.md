@@ -5,7 +5,7 @@ Opinber GitHub Pages prufusíða fyrir `prufa.kringlan.is`.
 ## Markmið
 
 `kringlan-eyjolfur/prufa` er örugg, afmörkuð test-síða fyrir að sanna verkflæði
-OpenHands Cloud frá GitHub Issue yfir skýútfærslu og PR að sannreyndum útgáfum.
+frá GitHub Issue yfir skýútfærslu og PR að sannreyndum útgáfum.
 Hún er ekki staging fyrir Forms, Ticket, Azure eða Cloudflare.
 
 ## Hýsingarstaðreyndir
@@ -34,12 +34,12 @@ myndasafns, leturhýsingar, backend eða framleiðslulausnar.
 
 ## OpenHands Cloud verkferli
 
-1. Verk birtist sem GitHub Issue með afmarkaðri kröfu og `oh-ready` merki.
-2. OpenHands Cloud tekur Issue í annað vinnusvæði og vinnur á sérstakri grein.
+1. Verk birtist sem opið GitHub Issue með `ready` og nákvæmlega einu `execution:`-merki.
+2. OpenHands Cloud eða GitHub Copilot cloud agent forritar þegar verkefnið tilgreinir þann aðila.
 3. Breytingar eru tengdar við Issue og skilað sem einn PR.
 4. `Prufa CI` keyrir Microsoft Edge í GitHub Actions við 320 og 1440 px.
 5. Yfirferð staðfestir commit, Actions run, hýsingarupplýsingar og útgáfutexta.
-6. Aðeins eftir samþykki Eyjólfs er PR sameinaður; GitHub Pages gefur síðan út.
+6. Sjálfvirka útgáfuhliðið sannreynir heimildir, CI og skráasvið, sameinar hæfa PR-a og staðfestir síðan GitHub Pages. Breytingar á `.github/` eða `AGENTS.md` eru aldrei sjálfvirkt sameinaðar.
 
 Nánari kerfislýsing, ábyrgð, kostnaðarlás, release gates og rollback eru í
 [`docs/cloud-test-system.md`](docs/cloud-test-system.md). OpenHands/Copilot
