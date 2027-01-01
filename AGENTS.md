@@ -28,6 +28,3 @@ Ef leið vantar eða bæði execution-merki eru til: skiljið `BLOCKED`, ekki gi
 
 ## Sönnunarkröfur
 PR skal sýna: execution route og móttöku, preflight, tengt Issue/PR, head commit, GitHub Actions run, útgáfu, engar óheimilaðar netbeiðnir og skýra `DONE`/`PARTIAL`/`BLOCKED` stöðu. Aldrei fullyrða græn próf án run-URL.
-
-## Núverandi cleanup
-PR #5 og #7 eru opin og fyrirliggjandi eftireldri vinnu. Áður en ný vinna á sjálfvirkri útgáfu hefst skal eitt cleanup Issue afstemma hvort það á að uppfæra, taka saman, skipta út eða loka annaðhvort þeirra. Enginn annar vinnu-pól skal opna PR á meðan cleanup er óleyst.

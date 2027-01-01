@@ -65,6 +65,3 @@ bera breytingar við main og skrá eitt af:
 - taka saman við existing PR;
 - skipta út með nýjan PR eftir eigandaáætlun;
 - loka með skráða ástæðu og samþykki.
-
-Núverandi cleanup: #5 og #7 í `kringlan-eyjolfur/prufa` eru opin og verða að
-endurskoða áður en ný PR á sama sjálfvirku útgáfusvæði hefst.
