@@ -30,16 +30,18 @@ sjálfvirkt release gate → `main` → GitHub Pages → `prufa.kringlan.is`.
 ## Gagnaflæði
 
 1. Síðan notar aðeins vafrann og `Date`/`Intl`; enginn backend tekur við gögnum.
-2. Engin notendagögn eru send, vistuð eða lögð í cookie/localStorage.
+2. Heppniskilaboð eru föst í síðunni og valið staðbundið; engin gögn eru send, vistuð eða lögð í cookie/localStorage.
 3. CI notar statíska `index.html` með `page.setContent` og hindrar öll netverk.
 4. GitHub Pages þjónustar sömu statísku skrár við útgáfu.
 
 ## OpenHands Cloud
 
 Issue má innihalda eina afmarkaða kröfu, þarf `ready` og nákvæmlega eitt
-`execution:`-merki. OpenHands Cloud vinnur á tilgreindri leið; GitHub Copilot
-cloud agent má forrita þegar eigandi velur það sérstaklega. Agent opnar PR en
-sameinar ekki sjálfur, breytir ekki Pages/DNS og gefur ekki út.
+`execution:`-merki. OpenHands Issue Runner staðfestir móttöku, keyrir OpenHands,
+sleppir engum leyndarmálum í prompt eða logg og opnar PR. Ef samanstilling eða
+raunlíkanakall vantar lýsir workflow `BLOCKED`; eigandi getur þá beðið tiltekinn
+agent um að taka við því afmarkaða verki. Agent opnar PR en sameinar ekki sjálfur,
+breytir ekki Pages/DNS og gefur ekki út.
 
 Skyldir sönnunargögn:
 
@@ -88,14 +90,14 @@ verkefnið er þróun stöðvuð og PR merkt `BLOCKED` þar til Eyjólfur samþy
 
 Prófið staðfestir:
 
-- `v0.25`, „Útgáfupróf 0.25“ og `Nú er komið árið 2027`;
+- `v0.26`, „Útgáfupróf 0.26“, heppnishnapp og `Nú er komið árið 2027`;
 - klukku og dagsetningu `Atlantic/Reykjavik`;
 - miðnætti þegar dagur skipti;
 - þema með mús/lyklaborði;
 - PASS/FAIL og keyrslutíma útgáfuprófsins, þar á meðal villur í klukku og þema;
-- focus-visible;
+- öll 10 heppniskilaboð og aðgengi með mús, Enter og Space;
+- `aria-live` birtingu, focus-visible og reduced motion;
 - ekkert horizontal overflow við 320/1440 px;
-- reduced motion;
 - engar page errors eða network requests.
 
 ## Útgáfuhlið
@@ -117,8 +119,9 @@ Prófið staðfestir:
   SHA og 2027-textann;
 - HTTPS/CNAME eru enn óbreytt.
 
-Breytingar á workflowum mega aldrei sameinast sjálfvirkt. Þar sem þessi breyting
-uppfærir workflows og `AGENTS.md` þarf eigandi að sameina þennan PR sjálfur.
+Breytingar á workflowum mega aldrei sameinast sjálfvirkt. PR fyrir venjulega
+virkni sem breytir aðeins `index.html`, `browser.cjs`, `README.md` og `docs/`
+getur sameinast þegar öll hlið standast.
 
 ## Rollback
 
