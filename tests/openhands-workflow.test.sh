@@ -6,6 +6,7 @@ cd "$root"
 
 ruby -ryaml -e '
   workflow = YAML.load_file(ARGV[0], aliases: true)
+  abort "missing Actions dispatch permission" unless workflow.fetch("permissions").fetch("actions") == "write"
   prepare = workflow.fetch("jobs").fetch("prepare")
   abort "trusted Copilot actors are not allowed" unless prepare.fetch("if").include?(
     "copilot-swe-agent[bot]"
@@ -20,9 +21,11 @@ ruby -ryaml -e '
 
   agent = steps.find { |step| step["id"] == "agent" }
   abort "OpenHands failure is not recoverable" unless agent["continue-on-error"] == true
+  abort "OpenHands timeout is not bounded" unless agent["timeout-minutes"] == 17
 
   verify = steps.find { |step| step["id"] == "verify" }
   abort "verification failure is not recoverable" unless verify["continue-on-error"] == true
+  abort "verification timeout is not bounded" unless verify["timeout-minutes"] == 2
 
   handoff = steps.find do |step|
     step["name"] == "Hand off unsuccessful OpenHands run to Copilot"
@@ -43,6 +46,15 @@ ruby -ryaml -e '
   abort "PR can run after failed verification" unless condition.include?(
     "steps.verify.outcome =="
   )
+  abort "GITHUB_TOKEN-created PR does not trigger CI" unless pr.fetch("run").include?(
+    "gh workflow run prufa-ci.yml"
+  )
 ' .github/workflows/openhands.yml
+
+ruby -ryaml -e '
+  workflow = YAML.load_file(ARGV[0], aliases: true)
+  triggers = workflow["on"] || workflow[true]
+  abort "Prufa CI lacks workflow_dispatch" unless triggers.key?("workflow_dispatch")
+' .github/workflows/prufa-ci.yml
 
 echo 'OpenHands workflow tests passed'
