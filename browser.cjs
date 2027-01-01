@@ -57,6 +57,7 @@ const fs = require('node:fs');
       await page.focus('#test');
       await page.keyboard.press('Enter');
       assert.match(await text('result'), /^PASS · \d{2}:\d{2}:\d{2}$/);
+      assert.equal(await page.locator('#test').evaluate(element => element.matches(':focus-visible')), true);
 
       const fortuneButton = page.getByRole('button', { name: 'Prófaðu heppnina 🍀' });
       assert.equal(await fortuneButton.isVisible(), true);
@@ -80,7 +81,6 @@ const fs = require('node:fs');
       assert.equal(await fortuneButton.evaluate(element => element.matches(':focus-visible')), true);
 
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-      assert.equal(await page.locator('#test').evaluate(element => element.matches(':focus-visible')), true);
       await page.emulateMedia({ reducedMotion: 'reduce' });
       assert.equal(await page.evaluate(() => getComputedStyle(document.body).transitionDuration), '0s');
       assert.equal(await page.locator('#fortune-result').evaluate(element => getComputedStyle(element).animationName), 'none');
