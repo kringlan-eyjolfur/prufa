@@ -24,6 +24,7 @@ Ef leið vantar eða bæði execution-merki eru til: skiljið `BLOCKED`, ekki gi
 10. **Engar broad-endurlestrar.** Lestu aðeins skrár sem breytingin snertir, næsta CI, reviews og tengdar reglur. Ekki endurlesa allt repo.
 11. Engin leynigögn, token í kóða, óheimiluð ytri API-köll, DNS/CNAME-breyting eða ný þjónusta/gjöld.
 12. PR vísar `Issue #N`; ekki loka Issue án sérstakrar beiðni. `CNAME`, útgáfunúmer, build commit og „Nú er komið árið 2027“ haldast stöðug.
+13. **Sjálfvirk Copilot-yfirferð á að vera slökkt (krafa eiganda 01.01.2027, vegna kostnaðar).** Ekki kveikja á „Automatic Copilot code review“, hvorki á aðganginum né í ruleset. Ekki biðja um Copilot-yfirferð nema eigandi biðji um hana fyrir það tiltekna PR, og þá „Lite“. Ekki hækka $0 þakið á AI-umframnotkun.
 
 ## Sönnunarkröfur
 PR skal sýna: execution route og móttöku, preflight, tengt Issue/PR, head commit, GitHub Actions run, útgáfu, engar óheimilaðar netbeiðnir og skýra `DONE`/`PARTIAL`/`BLOCKED` stöðu. Aldrei fullyrða græn próf án run-URL.
