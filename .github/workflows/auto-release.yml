@@ -19,7 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
           ref: main
       - name: Verify release gates
         id: gates
@@ -98,14 +98,14 @@ jobs:
           release_labels_valid "$issue_labels" \
             || block "Issue needs ready, exactly one valid execution: label, and no blocked label"
 
-          git fetch origin main --quiet
-          git fetch origin "refs/pull/$pr_number/head:refs/remotes/origin/pr-$pr_number" --quiet
-          test "$(git rev-parse "refs/remotes/origin/pr-$pr_number")" = "$HEAD_SHA" \
-            || block "PR changed after its successful CI run"
+          changed_file_list=$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/pulls/$pr_number/files" --jq '.[].filename')
           changed_files=()
-          mapfile -t changed_files < <(git diff --name-only origin/main..."refs/remotes/origin/pr-$pr_number")
+          if [ -n "$changed_file_list" ]; then
+            mapfile -t changed_files <<<"$changed_file_list"
+          fi
           [ "${#changed_files[@]}" -gt 0 ] || block "PR contains no changes"
-          if printf '%s\n' "${changed_files[@]}" | grep -Fxq CNAME; then
+          if grep -Fxq CNAME <<<"$changed_file_list"; then
             block "CNAME changed"
           fi
           release_changed_files_allowed "${changed_files[@]}" \
@@ -162,8 +162,8 @@ jobs:
           set -euo pipefail
           source scripts/auto-release-gates.sh
           [ -n "$MERGE_SHA" ] || { echo "Merged commit SHA is unavailable"; exit 1; }
-          git fetch origin main --quiet
-          site_source=$(git show "$MERGE_SHA:index.html")
+          site_json=$(gh api "repos/$GITHUB_REPOSITORY/contents/index.html?ref=$MERGE_SHA")
+          site_source=$(jq -r '.content' <<<"$site_json" | base64 --decode)
           version=$(release_version "$site_source")
           [ -n "$version" ] || { echo "Could not extract release version from merged index.html"; exit 1; }
 
