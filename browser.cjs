@@ -22,8 +22,8 @@ const fs = require('node:fs');
       assert.equal(await page.getByTestId('version').innerText(), 'v0.27');
       assert.equal(await page.getByTestId('source-commit').innerText(), `commit ${sourceCommit.slice(0, 7)}`);
       assert.equal(await page.getByText('Nú er komið árið 2027').isVisible(), true);
-      assert.equal(await page.getByRole('heading', { name: 'Útgáfupróf 0.26' }).isVisible(), true);
-      assert.equal(await page.getByRole('button', { name: 'Keyra útgáfupróf 0.26' }).isVisible(), true);
+      assert.equal(await page.getByRole('heading', { name: 'Útgáfupróf 0.27' }).isVisible(), true);
+      assert.equal(await page.getByRole('button', { name: 'Keyra útgáfupróf 0.27' }).isVisible(), true);
       assert.match(await text('clock'), /^23:59:/);
       assert.match(await text('date'), /9\. maí 2026/i);
 
@@ -32,15 +32,17 @@ const fs = require('node:fs');
       assert.match(await text('date'), /10\. maí 2026/i);
 
       const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundImage);
-      const lightBackground = await background();
-      await page.click('#theme');
-      assert.equal(await page.locator('#theme').getAttribute('aria-pressed'), 'true');
-      assert.equal(await page.locator('#theme').innerText(), 'Dökkt þema');
-      assert.notEqual(await background(), lightBackground);
-      await page.locator('#theme').focus();
+      const initialBackground = await background();
+      const themes = ['night', 'sand', 'ocean'];
+      for (const theme of themes) {
+        await page.locator(`[data-theme-choice="${theme}"]`).click();
+        assert.equal(await page.locator(`[data-theme-choice="${theme}"]`).getAttribute('aria-pressed'), 'true');
+        assert.equal(await page.locator('[aria-pressed="true"][data-theme-choice]').count(), 1);
+      }
+      assert.notEqual(await background(), initialBackground);
+      await page.locator('[data-theme-choice="sand"]').focus();
       await page.keyboard.press('Space');
-      assert.equal(await background(), lightBackground);
-      assert.equal(await page.locator('#theme').getAttribute('aria-pressed'), 'false');
+      assert.equal(await page.locator('[data-theme-choice="sand"]').getAttribute('aria-pressed'), 'true');
 
       await page.click('#test');
       assert.match(await text('result'), /^PASS · \d{2}:\d{2}:\d{2}$/);
