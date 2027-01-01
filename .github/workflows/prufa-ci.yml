@@ -23,10 +23,18 @@ jobs:
       - name: Install Edge only when unavailable
         shell: bash
         run: |
-          if command -v microsoft-edge >/dev/null \
-            || command -v microsoft-edge-stable >/dev/null \
-            || command -v msedge >/dev/null \
-            || [ -x /opt/microsoft/msedge/msedge ]; then
+          edge_bin=$(command -v microsoft-edge \
+            || command -v microsoft-edge-stable \
+            || command -v msedge \
+            || { [ -x /opt/microsoft/msedge/msedge ] && printf '%s\n' /opt/microsoft/msedge/msedge; } \
+            || true)
+          if [ -n "$edge_bin" ]; then
+            edge_bin=$(readlink -f "$edge_bin")
+            sandbox="$(dirname "$edge_bin")/msedge-sandbox"
+            if [ -f "$sandbox" ]; then
+              sudo chown root:root "$sandbox"
+              sudo chmod 4755 "$sandbox"
+            fi
             echo "Microsoft Edge is already installed on the runner"
             exit 0
           fi
