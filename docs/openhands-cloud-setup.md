@@ -4,7 +4,7 @@
 
 Eftir eina handvirka eigandastillingu ræður OpenHands Cloud við GitHub Issue og
 opnar PR á sérstakri grein. GitHub Actions keyrir CI á PR og GitHub Pages
-gefður út sjálfkrafa eftir samþykkt merge í `main`.
+gefur út sjálfkrafa eftir samþykkt merge í `main`.
 
 ## Hvaða hlutar eru ókeypis
 
@@ -12,13 +12,13 @@ gefður út sjálfkrafa eftir samþykkt merge í `main`.
 - GitHub Pages: innifalið fyrir opinbera repo.
 - GitHub Actions með GitHub-hosted runner: ókeypis fyrir opinbera repo.
 - OpenHands Cloud einnota cloud-plan: Cloud þjónustan sjálf er skráð sem free.
-- Líkana-/key-notkun: ekki bundin til kerfinu hér; enginn greiddur LLM key má
+- Líkana-/lykill-notkun: ekki bundin til kerfinu hér; enginn greiddur LLM key má
   tengjast nema Eyjólfur samþykkir hann sérstaklega.
 
 Ef ókeypis Cloud-kvóti eða líkanalími er ekki til staðar má keyrslan ekki skipta
 sjálfvirkt yfir í greitt API. Þá er Issue merkt `BLOCKED`.
 
-## Eiða eitt skipti af eiganda
+## Stilla einu sinni af eiganda
 
 Þessi uppsetning er viljandi ekki geymd sem token í repositoryinu:
 
@@ -33,7 +33,7 @@ sjálfvirkt yfir í greitt API. Þá er Issue merkt `BLOCKED`.
 7. Settu kostnaðarlás/kvóta í 0 gjöld: enginn paid API key, enginn cloud addon.
 8. Prófaðu með einu Issue úr `.github/ISSUE_TEMPLATE/openhands-cloud.yml`.
 
-Við innra próf þarf OpenHands að skrifa "móttekið" saman með Issue/PR tengli.
+Við inntakspróf þarf OpenHands að skrifa "móttekið" saman með Issue/PR tengli.
 Ef það gerist ekki er sjálfvirkni ekki sönnuð.
 
 ## GitHub Actions samþykki
@@ -48,8 +48,8 @@ Eftir þá samþykkt:
 - hvert Issue/PR verður CI-sannað sjálfkrafa;
 - Pages deployar sjálfkrafa eftir samþykkt merge í `main`;
 - ekkert þarf að keyra staðbundið;
-- OpenHands Cloud er eina handvirka aðgerð fyrir samþykkta inntökukröfu og
-  GitHub gate er lokaútgáfusamþykki.
+- OpenHands Cloud sér sjálfkrafa um afmarkaða Issue-inntakið;
+- útgáfu-samþykki stendur áfram sem loka gate.
 
 ## GitHub Pages útgáfa
 
@@ -62,6 +62,6 @@ bara svo þegar run er `success` og `https://prufa.kringlan.is` sýnir rétt
 
 - Ekki reyna að keyra OpenHands með leyfðum GitHub token í kóða.
 - Ekki stofna API key í repository/Actions secret án sérstaks samþykkis.
-- Ekki nota `gh workflow run` til að sniða sig framhjá fyrst samþykki.
+- Ekki nota `gh workflow run` til að sniða sig framhjá fyrsta samþykki.
 - Ekki auto-merge, auto-close Issue eða auto-change DNS.
 - Ekki fullyrða free-tier ef OpenHands kvóti/key er ekki sannreyndur í Cloud UI.
