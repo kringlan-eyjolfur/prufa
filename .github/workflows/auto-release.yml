@@ -1,0 +1,85 @@
+name: Automatic release
+
+on:
+  workflow_run:
+    workflows: [Prufa CI]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: read
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Verify release gates and merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          set -euo pipefail
+          echo "Verifying successful CI run $RUN_ID for $HEAD_SHA on $HEAD_BRANCH"
+          case "$HEAD_BRANCH" in
+            openhands/*|copilot/*) ;;
+            *) echo "Branch is outside automatic release scope"; exit 0 ;;
+          esac
+
+          pr_number=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --head "$HEAD_BRANCH" \
+            --json number --jq '.[0].number // empty')
+          if [ -z "$pr_number" ]; then echo "No open PR for this branch"; exit 0; fi
+          pr_json=$(gh pr view "$pr_number" --repo "$GITHUB_REPOSITORY" \
+            --json number,body,draft,headRefOid,labels,mergeable,baseRefName)
+          test "$(jq -r '.draft' <<<"$pr_json")" = false
+          test "$(jq -r '.headRefOid' <<<"$pr_json")" = "$HEAD_SHA"
+          test "$(jq -r '.baseRefName' <<<"$pr_json")" = main
+          test "$(jq -r '.mergeable' <<<"$pr_json")" = MERGEABLE
+          if jq -e '.labels | any(.name == "blocked")' <<<"$pr_json" >/dev/null; then
+            echo "PR is blocked"
+            exit 0
+          fi
+
+          body=$(jq -r '.body' <<<"$pr_json")
+          issue=$(grep -Eo '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' <<<"$body" \
+            | grep -Eo '[0-9]+' | head -1 || true)
+          if [ -z "$issue" ]; then echo "PR must reference one Issue"; exit 1; fi
+          issue_json=$(gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json state,labels)
+          test "$(jq -r '.state' <<<"$issue_json")" = OPEN
+          jq -e '.labels | any(.name == "oh-ready")' <<<"$issue_json" >/dev/null
+
+          git fetch origin main --quiet
+          if ! git diff --quiet "$HEAD_SHA^" "$HEAD_SHA" -- CNAME; then
+            echo "CNAME changed; refusing automatic release"
+            exit 1
+          fi
+          changed=$(git diff --name-only origin/main..."$HEAD_SHA")
+          forbidden=$(grep -Ev '^(index\.html|browser\.cjs|README\.md|AGENTS\.md|docs/.*|\.github/ISSUE_TEMPLATE/.*|\.github/workflows/.*)$' <<<"$changed" || true)
+          if [ -n "$forbidden" ]; then
+            echo "Files outside automatic release allow-list:"
+            printf '%s\n' "$forbidden"
+            exit 1
+          fi
+
+          gh pr merge "$pr_number" --repo "$GITHUB_REPOSITORY" --squash --delete-branch
+          echo "Automatically merged PR #$pr_number after verified CI and oh-ready gates"
+      - name: Record automatic release
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --head "$HEAD_BRANCH" --json number --jq '.[0].number // empty')
+          if [ -n "$pr" ]; then
+            gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body "**DONE** — automatic release gate passed for \
+            [36m$HEAD_SHA[0m. GitHub Pages deployment is now the release step."
+          fi
