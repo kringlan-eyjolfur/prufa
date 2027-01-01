@@ -3,6 +3,7 @@
 import importlib.util
 import json
 import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -53,6 +54,31 @@ class IssueValidationTests(unittest.TestCase):
         issue["labels"].append({"name": "blocked"})
         with self.assertRaisesRegex(SystemExit, "execution labels"):
             RUNNER.load_issue(self.write_issue(issue))
+
+    def test_accepts_trusted_copilot_issue_author(self) -> None:
+        issue = valid_issue()
+        issue["author"]["login"] = "copilot-swe-agent[bot]"
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "owner"}):
+            with mock.patch.object(RUNNER, "run_agent") as run_agent:
+                with mock.patch.object(
+                    sys,
+                    "argv",
+                    ["openhands_issue_runner.py", str(self.write_issue(issue))],
+                ):
+                    RUNNER.main()
+                run_agent.assert_called_once_with(mock.ANY)
+
+    def test_rejects_untrusted_issue_author(self) -> None:
+        issue = valid_issue()
+        issue["author"]["login"] = "external-user"
+        with mock.patch.dict(os.environ, {"GITHUB_REPOSITORY_OWNER": "owner"}):
+            with mock.patch.object(
+                sys,
+                "argv",
+                ["openhands_issue_runner.py", str(self.write_issue(issue))],
+            ):
+                with self.assertRaisesRegex(SystemExit, "repository owner"):
+                    RUNNER.main()
 
 
 class DiffGuardTests(unittest.TestCase):
