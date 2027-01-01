@@ -38,8 +38,8 @@ jobs:
             --json number --jq '.[0].number // empty')
           if [ -z "$pr_number" ]; then echo "No open PR for this branch"; exit 0; fi
           pr_json=$(gh pr view "$pr_number" --repo "$GITHUB_REPOSITORY" \
-            --json number,body,draft,headRefOid,labels,mergeable,baseRefName)
-          test "$(jq -r '.draft' <<<"$pr_json")" = false
+            --json number,isDraft,draft,headRefOid,labels,mergeable,baseRefName)
+          test "$(jq -r '.isDraft' <<<"$pr_json")" = false
           test "$(jq -r '.headRefOid' <<<"$pr_json")" = "$HEAD_SHA"
           test "$(jq -r '.baseRefName' <<<"$pr_json")" = main
           test "$(jq -r '.mergeable' <<<"$pr_json")" = MERGEABLE
