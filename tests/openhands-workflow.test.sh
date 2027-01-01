@@ -13,7 +13,7 @@ ruby -ryaml -e '
 
   run = workflow.fetch("jobs").fetch("run")
   steps = run.fetch("steps")
-  gate = steps.find { |step| step["id"] == "check" }
+  gate = prepare.fetch("steps").find { |step| step["id"] == "check" }
   abort "missing Copilot idempotency gate" unless gate.fetch("run").include?(
     "Copilot already owns this issue"
   )
