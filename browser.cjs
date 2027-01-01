@@ -19,11 +19,11 @@ const fs = require('node:fs');
 
       const text = id => page.locator(`#${id}`).innerText();
       assert.equal(await page.locator('h1').innerText(), 'Kringlan – prufusíða');
-      assert.equal(await page.getByTestId('version').innerText(), 'v0.26');
+      assert.equal(await page.getByTestId('version').innerText(), 'v0.27');
       assert.equal(await page.getByTestId('source-commit').innerText(), `commit ${sourceCommit.slice(0, 7)}`);
       assert.equal(await page.getByText('Nú er komið árið 2027').isVisible(), true);
-      assert.equal(await page.getByRole('heading', { name: 'Útgáfupróf 0.26' }).isVisible(), true);
-      assert.equal(await page.getByRole('button', { name: 'Keyra útgáfupróf 0.26' }).isVisible(), true);
+      assert.equal(await page.getByRole('heading', { name: 'Útgáfupróf 0.27' }).isVisible(), true);
+      assert.equal(await page.getByRole('button', { name: 'Keyra útgáfupróf 0.27' }).isVisible(), true);
       assert.match(await text('clock'), /^23:59:/);
       assert.match(await text('date'), /9\. maí 2026/i);
 
@@ -32,15 +32,32 @@ const fs = require('node:fs');
       assert.match(await text('date'), /10\. maí 2026/i);
 
       const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundImage);
-      const lightBackground = await background();
-      await page.click('#theme');
-      assert.equal(await page.locator('#theme').getAttribute('aria-pressed'), 'true');
-      assert.equal(await page.locator('#theme').innerText(), 'Dökkt þema');
-      assert.notEqual(await background(), lightBackground);
-      await page.locator('#theme').focus();
+      const themeButton = theme => page.locator(`[data-theme-choice="${theme}"]`);
+      const assertTheme = async theme => {
+        assert.equal(await page.locator('body').getAttribute('data-theme'), theme);
+        assert.equal(await themeButton(theme).getAttribute('aria-pressed'), 'true');
+        assert.equal(await page.locator('[aria-pressed="true"][data-theme-choice]').count(), 1);
+        assert.notEqual(await themeButton(theme).evaluate(element => getComputedStyle(element).backgroundColor),
+          await page.locator('[aria-pressed="false"][data-theme-choice]').first().evaluate(element => getComputedStyle(element).backgroundColor));
+      };
+      assert.equal(await page.getByRole('group', { name: 'Veldu litaþema' }).getByRole('button').count(), 3);
+      await assertTheme('ocean');
+      const backgrounds = new Set();
+      for (const theme of ['night', 'sand', 'ocean']) {
+        await themeButton(theme).click();
+        await assertTheme(theme);
+        backgrounds.add(await background());
+        await page.click('#test');
+        assert.match(await text('result'), /^PASS · \d{2}:\d{2}:\d{2}$/);
+      }
+      assert.equal(backgrounds.size, 3);
+      await themeButton('sand').focus();
       await page.keyboard.press('Space');
-      assert.equal(await background(), lightBackground);
-      assert.equal(await page.locator('#theme').getAttribute('aria-pressed'), 'false');
+      await assertTheme('sand');
+      assert.equal(await themeButton('sand').evaluate(element => element.matches(':focus-visible') && parseFloat(getComputedStyle(element).outlineWidth) >= 3), true);
+      await themeButton('night').focus();
+      await page.keyboard.press('Enter');
+      await assertTheme('night');
 
       await page.click('#test');
       assert.match(await text('result'), /^PASS · \d{2}:\d{2}:\d{2}$/);
@@ -49,10 +66,21 @@ const fs = require('node:fs');
         document.querySelector('#test').click();
       });
       assert.match(await text('result'), /^FAIL · \d{2}:\d{2}:\d{2}$/);
-      await page.evaluate(() => document.querySelector('#theme').setAttribute('aria-pressed', 'true'));
+      await page.clock.fastForward(2000);
       await page.click('#test');
+      assert.match(await text('result'), /^PASS · \d{2}:\d{2}:\d{2}$/);
+      await page.evaluate(() => {
+        document.querySelector('[data-theme-choice="sand"]').setAttribute('aria-pressed', 'true');
+        document.querySelector('#test').click();
+      });
       assert.match(await text('result'), /^FAIL · \d{2}:\d{2}:\d{2}$/);
-      await page.evaluate(() => document.querySelector('#theme').setAttribute('aria-pressed', 'false'));
+      await themeButton('night').click();
+      await page.evaluate(() => {
+        document.body.dataset.theme = 'invalid';
+        document.querySelector('#test').click();
+      });
+      assert.match(await text('result'), /^FAIL · \d{2}:\d{2}:\d{2}$/);
+      await themeButton('sand').click();
       await page.clock.fastForward(2000);
       await page.focus('#test');
       await page.keyboard.press('Enter');
