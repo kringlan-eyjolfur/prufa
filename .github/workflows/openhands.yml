@@ -11,6 +11,7 @@ on:
         type: number
 
 permissions:
+  actions: write
   contents: write
   issues: write
   pull-requests: write
@@ -22,7 +23,9 @@ concurrency:
 jobs:
   prepare:
     if: >-
-      github.actor == github.repository_owner &&
+      (github.actor == github.repository_owner ||
+       github.actor == 'Copilot' ||
+       github.actor == 'copilot-swe-agent[bot]') &&
       (github.event_name != 'issues' ||
        github.event.label == null ||
        github.event.label.name == 'ready' ||
@@ -51,14 +54,19 @@ jobs:
           fi
 
           issue_json=$(gh issue view "$issue_number" --repo "$GITHUB_REPOSITORY" \
-            --json number,title,state,author,labels,body)
+            --json number,title,state,author,labels,assignees,body)
           author=$(jq -r '.author.login' <<<"$issue_json")
           state=$(jq -r '.state' <<<"$issue_json")
           labels=$(jq -c '[.labels[].name]' <<<"$issue_json")
+          assignees=$(jq -c '[.assignees[].login]' <<<"$issue_json")
 
-          if [ "$state" != OPEN ] || [ "$author" != "$GITHUB_REPOSITORY_OWNER" ]; then
+          trusted_author=false
+          case "$author" in
+            "$GITHUB_REPOSITORY_OWNER"|Copilot|'copilot-swe-agent[bot]') trusted_author=true ;;
+          esac
+          if [ "$state" != OPEN ] || [ "$trusted_author" != true ]; then
             echo "eligible=false" >> "$GITHUB_OUTPUT"
-            echo "Issue must be open and authored by the repository owner"
+            echo "Issue must be open and authored by the repository owner or trusted Copilot agent"
             exit 0
           fi
           if ! jq -e '
@@ -68,6 +76,12 @@ jobs:
           ' <<<"$labels" >/dev/null; then
             echo "eligible=false" >> "$GITHUB_OUTPUT"
             echo "Issue lacks ready and exactly one valid OpenHands execution label"
+            exit 0
+          fi
+          if jq -e 'index("Copilot") != null or index("copilot-swe-agent[bot]") != null' \
+            <<<"$assignees" >/dev/null; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "Copilot already owns this issue"
             exit 0
           fi
 
@@ -96,7 +110,7 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.eligible == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
       ISSUE_TITLE: ${{ needs.prepare.outputs.issue_title }}
@@ -139,7 +153,7 @@ jobs:
         run: |
           set -euo pipefail
           gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
-            --json number,title,state,author,labels,body > /tmp/openhands-issue.json
+            --json number,title,state,author,labels,assignees,body > /tmp/openhands-issue.json
 
           missing=""
           [ -n "${LLM_API_KEY:-}" ] || missing="LLM_API_KEY"
@@ -161,6 +175,8 @@ jobs:
       - name: Run OpenHands
         id: agent
         if: steps.config.outputs.handoff != 'true'
+        continue-on-error: true
+        timeout-minutes: 17
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
         run: |
@@ -168,15 +184,39 @@ jobs:
           python scripts/openhands_issue_runner.py /tmp/openhands-issue.json
 
       - name: Verify allowed diff and repository checks
-        if: steps.config.outputs.handoff != 'true'
+        id: verify
+        if: >-
+          steps.config.outputs.handoff != 'true' &&
+          steps.agent.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 2
         run: |
           set -euo pipefail
           git diff --check
           python scripts/openhands_issue_runner.py --verify-diff
 
+      - name: Hand off unsuccessful OpenHands run to Copilot
+        if: >-
+          steps.config.outputs.handoff != 'true' &&
+          (steps.agent.outcome == 'failure' ||
+           steps.verify.outcome == 'failure')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --add-assignee '@copilot'
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**PARTIAL — OpenHands tók við en gat ekki klárað öruggt PR. Copilot heldur áfram.**
+
+          OpenHands keyrsla eða öryggisvörn brást, svo verkefninu var úthlutað á Copilot `@copilot` án nýs lykils eða þjónustu. Keyrsla: $run_url"
+
       - name: Create OpenHands pull request
         id: pr
-        if: steps.config.outputs.handoff != 'true'
+        if: >-
+          steps.config.outputs.handoff != 'true' &&
+          steps.agent.outcome == 'success' &&
+          steps.verify.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -218,6 +258,7 @@ jobs:
             --base main --head "$branch" \
             --title "OpenHands: $ISSUE_TITLE" \
             --body-file /tmp/openhands-pr-body.md)
+          gh workflow run prufa-ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
           printf 'url=%s\n' "$pr_url" >> "$GITHUB_OUTPUT"
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**PARTIAL — OpenHands opnaði PR.**
 

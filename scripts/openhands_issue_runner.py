@@ -14,6 +14,7 @@ MAX_ISSUE_BYTES = 18_000
 ALLOWED_ROOT_FILES = {"index.html", "browser.cjs", "README.md"}
 ALLOWED_DIRECTORIES = ("docs/", "tests/")
 MAX_CHANGED_FILE_BYTES = 1_000_000
+TRUSTED_BOT_AUTHORS = {"Copilot", "copilot-swe-agent[bot]"}
 
 
 def fail(message: str) -> "None":
@@ -189,7 +190,7 @@ def main() -> None:
         fail("Usage: openhands_issue_runner.py ISSUE_JSON")
     issue = load_issue(Path(sys.argv[1]))
     owner = os.getenv("GITHUB_REPOSITORY_OWNER", "")
-    if owner and issue["author"]["login"] != owner:
+    if owner and issue["author"]["login"] not in TRUSTED_BOT_AUTHORS | {owner}:
         fail("Issue author is not the repository owner")
     run_agent(issue)
 

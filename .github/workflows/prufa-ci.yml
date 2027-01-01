@@ -1,6 +1,7 @@
 name: Prufa CI
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
     branches: [main, copilot/prufa-v0.2.0]
@@ -22,6 +23,7 @@ jobs:
         run: |
           bash tests/auto-release-gates.test.sh
           bash tests/auto-release-workflow.test.sh
+          bash tests/openhands-workflow.test.sh
       - name: Test OpenHands runner guards
         run: python -m unittest discover -s tests -p 'openhands_runner_test.py' -v
       - name: Install Edge only when unavailable
