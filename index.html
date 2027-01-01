@@ -26,21 +26,25 @@
         #date { margin-top: 1.25rem; color: var(--muted); font-size: clamp(1rem, 3vw, 1.4rem); }
         .status-card { display: grid; align-content: center; gap: 1.25rem; padding: clamp(1.5rem, 4vw, 2.5rem); background: var(--surface); }
         .announcement { margin: 0; padding: 1rem 1.1rem; background: color-mix(in srgb, var(--accent-2) 40%, var(--card)); border-left: .35rem solid var(--accent); border-radius: .6rem; font-weight: 800; }
-        h2 { margin: 0; font-size: clamp(1.2rem, 3vw, 1.55rem); }
+        h2, h3 { margin: 0; font-size: clamp(1.2rem, 3vw, 1.55rem); }
         .hint { margin: 0; color: var(--muted); }
         .controls { display: flex; flex-wrap: wrap; gap: .7rem; }
         button { min-height: 2.8rem; padding: .7rem 1rem; border: 2px solid var(--accent); border-radius: .75rem; background: var(--card); color: var(--text); font: inherit; font-weight: 750; cursor: pointer; }
-        #test { background: var(--accent); color: #fff; }
+        #test, #fortune { background: var(--accent); color: #fff; }
         button:hover { filter: brightness(.96); }
         button:focus-visible { outline: 3px solid #00214f; outline-offset: 3px; }
         #result { min-height: 1.6rem; margin: 0; color: var(--muted); font-weight: 700; }
         #result[data-state="pass"] { color: var(--accent); }
         #result[data-state="fail"] { color: #c52d42; }
+        .fortune-panel { display: grid; gap: .8rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+        #fortune-result { min-height: 3rem; margin: 0; display: grid; align-items: center; padding: .8rem 1rem; border-radius: .75rem; background: color-mix(in srgb, var(--accent-2) 32%, var(--card)); font-weight: 700; }
+        #fortune-result.revealed { animation: fortune-reveal .28s ease-out; }
+        @keyframes fortune-reveal { from { opacity: .2; transform: translateY(.35rem); } to { opacity: 1; transform: translateY(0); } }
         body.dark .eyebrow, body.dark #result[data-state="pass"] { color: #70d8ce; }
         body.dark #result[data-state="fail"] { color: #ff9eae; }
         body.dark button:focus-visible { outline-color: #ffd166; }
         @media (min-width: 52rem) { main { grid-template-columns: minmax(0, 1.6fr) minmax(18rem, .8fr); } }
-        @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+        @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
     </style>
 </head>
 <body>
@@ -48,7 +52,7 @@
         <header>
             <h1>Kringlan – prufusíða</h1>
             <div class="release">
-                <span class="version" data-testid="version">v0.25</span>
+                <span class="version" data-testid="version">v0.26</span>
                 <span class="commit" data-testid="source-commit">commit {{ site.github.build_revision | slice: 0,7 }}</span>
             </div>
         </header>
@@ -56,9 +60,15 @@
             <section class="card clock-card" aria-labelledby="clock-label"><p class="eyebrow" id="clock-label">Tími á Íslandi</p><div id="clock" aria-live="off"></div><div id="date"></div></section>
             <section class="card status-card" aria-labelledby="test-title">
                 <p class="announcement">Nú er komið árið 2027</p>
-                <div><h2 id="test-title">Útgáfupróf 0.25</h2><p class="hint">Prófið sannreynir klukku, dagsetningu og þema í vafranum.</p></div>
-                <div class="controls"><button id="theme" type="button" aria-pressed="false">Dökkt þema</button><button id="test" type="button">Keyra útgáfupróf 0.25</button></div>
+                <div><h2 id="test-title">Útgáfupróf 0.26</h2><p class="hint">Prófið sannreynir klukku, dagsetningu og þema í vafranum.</p></div>
+                <div class="controls"><button id="theme" type="button" aria-pressed="false">Dökkt þema</button><button id="test" type="button">Keyra útgáfupróf 0.26</button></div>
                 <p id="result" role="status" aria-live="polite"></p>
+                <section class="fortune-panel" aria-labelledby="fortune-title">
+                    <h3 id="fortune-title">Heppni Kringlunnar</h3>
+                    <p class="hint">Fáðu eitt jákvætt skeyti, valið algjörlega í vafranum.</p>
+                    <div><button id="fortune" type="button">Prófaðu heppnina 🍀</button></div>
+                    <p id="fortune-result" role="status" aria-live="polite">Heppnin bíður þess að þú prófir hana.</p>
+                </section>
             </section>
         </main>
     </div>
@@ -68,6 +78,20 @@
         const themeButton = document.getElementById('theme');
         const testButton = document.getElementById('test');
         const resultElement = document.getElementById('result');
+        const fortuneButton = document.getElementById('fortune');
+        const fortuneResult = document.getElementById('fortune-result');
+        const fortunes = [
+            'Í dag opnast dyr þegar þú gefur þér leyfi til að taka fyrsta skrefið.',
+            'Litlir hlutir sem þú gerir vel munu skila óvæntu brosi.',
+            'Gott samtal er nær en þú heldur — hringdu eða farðu í heimsókn.',
+            'Hugrekkið til að spyrja mun leiða þig að skemmtilegri lausn.',
+            'Eitthvað sem hefur tafið fyrir þér byrjar nú að ganga saman.',
+            'Þolinmæði þín í dag skapar meira rými fyrir gleði á morgun.',
+            'Tækifæri birtist í einföldu formi; veittu því athygli.',
+            'Nýtt sjónarhorn gleymir ekki því góða sem er þegar til staðar.',
+            'Vinalegt orð frá þér mun verða það jákvæða sem einhver mannst.',
+            'Heppni dagsins er að njóta þess sem bætist smátt saman við.'
+        ];
         function formatIcelandicDate(date) {
             const options = { timeZone: 'Atlantic/Reykjavik', year: 'numeric', month: 'numeric', day: 'numeric' };
             const parts = new Intl.DateTimeFormat('en-GB', options).formatToParts(date);
@@ -93,16 +117,20 @@
             const passed = validTime && validDate && themeMatches;
             const testedAt = new Date().toLocaleTimeString('is-IS', {
                 timeZone: 'Atlantic/Reykjavik',
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                hourCycle: 'h23'
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
             });
             resultElement.dataset.state = passed ? 'pass' : 'fail';
             resultElement.textContent = `${passed ? 'PASS' : 'FAIL'} · ${testedAt}`;
         }
+        function revealFortune() {
+            const index = Math.floor(Math.random() * fortunes.length);
+            fortuneResult.classList.remove('revealed');
+            fortuneResult.textContent = fortunes[index];
+            requestAnimationFrame(() => fortuneResult.classList.add('revealed'));
+        }
         themeButton.addEventListener('click', toggleTheme);
         testButton.addEventListener('click', testRelease);
+        fortuneButton.addEventListener('click', revealFortune);
         setInterval(updateClock, 1000);
         updateClock();
     </script>

@@ -19,11 +19,11 @@ const fs = require('node:fs');
 
       const text = id => page.locator(`#${id}`).innerText();
       assert.equal(await page.locator('h1').innerText(), 'Kringlan – prufusíða');
-      assert.equal(await page.getByTestId('version').innerText(), 'v0.25');
+      assert.equal(await page.getByTestId('version').innerText(), 'v0.26');
       assert.equal(await page.getByTestId('source-commit').innerText(), `commit ${sourceCommit.slice(0, 7)}`);
       assert.equal(await page.getByText('Nú er komið árið 2027').isVisible(), true);
-      assert.equal(await page.getByRole('heading', { name: 'Útgáfupróf 0.25' }).isVisible(), true);
-      assert.equal(await page.getByRole('button', { name: 'Keyra útgáfupróf 0.25' }).isVisible(), true);
+      assert.equal(await page.getByRole('heading', { name: 'Útgáfupróf 0.26' }).isVisible(), true);
+      assert.equal(await page.getByRole('button', { name: 'Keyra útgáfupróf 0.26' }).isVisible(), true);
       assert.match(await text('clock'), /^23:59:/);
       assert.match(await text('date'), /9\. maí 2026/i);
 
@@ -58,10 +58,32 @@ const fs = require('node:fs');
       await page.keyboard.press('Enter');
       assert.match(await text('result'), /^PASS · \d{2}:\d{2}:\d{2}$/);
 
+      const fortuneButton = page.getByRole('button', { name: 'Prófaðu heppnina 🍀' });
+      assert.equal(await fortuneButton.isVisible(), true);
+      assert.equal(await page.locator('#fortune-result').getAttribute('aria-live'), 'polite');
+      const fortunes = [];
+      for (let index = 0; index < 10; index += 1) {
+        await page.evaluate(value => { Math.random = () => value; }, (index + 0.5) / 10);
+        await fortuneButton.click();
+        fortunes.push(await text('fortune-result'));
+      }
+      assert.equal(new Set(fortunes).size, 10);
+      assert.ok(fortunes.every(message => message.length >= 20));
+
+      await fortuneButton.focus();
+      await page.evaluate(() => { Math.random = () => 0; });
+      await page.keyboard.press('Enter');
+      assert.equal(await text('fortune-result'), fortunes[0]);
+      await page.evaluate(() => { Math.random = () => 0.11; });
+      await page.keyboard.press('Space');
+      assert.equal(await text('fortune-result'), fortunes[1]);
+      assert.equal(await fortuneButton.evaluate(element => element.matches(':focus-visible')), true);
+
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       assert.equal(await page.locator('#test').evaluate(element => element.matches(':focus-visible')), true);
       await page.emulateMedia({ reducedMotion: 'reduce' });
       assert.equal(await page.evaluate(() => getComputedStyle(document.body).transitionDuration), '0s');
+      assert.equal(await page.locator('#fortune-result').evaluate(element => getComputedStyle(element).animationName), 'none');
       await page.emulateMedia({ reducedMotion: 'no-preference' });
       assert.deepEqual(errors, []);
 
