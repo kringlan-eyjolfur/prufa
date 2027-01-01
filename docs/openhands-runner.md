@@ -3,16 +3,18 @@
 ## Leið og móttaka
 
 `.github/workflows/openhands.yml` hlustar á opnun og merkingu Issues. Venjulegt
-flæði ræsist aðeins þegar eigandi safnsins er höfundur Issue og setur `ready`
-ásamt nákvæmlega einu `execution:openhands-cloud` merki. Sama samhliða keyrsla
-getur ekki orðið meira en ein fyrir hvert Issue.
+flæði ræsist aðeins þegar eigandi safnsins eða samþykktur Copilot-agentur stofnar
+eða merkir Issue með `ready` og nákvæmlega einu `execution:openhands-cloud` merki.
+Opna opinber netfang/óþekktir botar eru hafnaðir. Sama samhliða keyrsla getur ekki
+orðið meira en ein fyrir hvert Issue.
 
 OpenHands hleðst frá fastfestum `openhands-sdk==1.73.1` og
 `openhands-tools==1.73.1`. Móttaka er ekki sönnuð af merki einu og sér: workflow
 skrifar keyrsluslóð á Issue, reynir líkanakall í OpenHands, staðfestir breytingar
-og opnar PR. Ef samanstilling, kostnaðarhlið eða líkanakall vantar er verkefninu
-sjálfkrafa úthlutað á GitHub Copilot `@copilot`, sem heldur áfram útfærslu á
-sömu Issue. Þetta er áætluð varaleið, ekki BLOCKED villutilvik.
+og opnar PR. Ef samanstilling vantar eða OpenHands mistekst, quota endist ekki
+eða öryggisvörn hafnar breytingunum, er verkefninu sjálfkrafa úthlutað á GitHub
+Copilot `@copilot`, sem heldur áfram útfærslu á sömu Issue. Þetta er áætluð
+varaleið, ekki BLOCKED villutilvik.
 
 ## Nauðsynlegar stillingar fyrir OpenHands
 
@@ -50,13 +52,15 @@ grein og PR.
 
 ## Endurræsing og idempotency
 
-Hvert Issue með PR er ekki tekið aftur. Ný run með sömu merkingu stöðvast ef opið
-eða lokað PR vísar í `Issue #N`. Ef branchinn er þegar til staðar er ekki
-skrifað yfir hana. Notið `workflow_dispatch` með Issue-númeri sem eina örugga
-handvirka endurræsingu fyrir bilun sem gerðist áður en Copilot handoff var bætt við.
+Hvert Issue með PR eða núverandi Copilot úthlutun er ekki tekið aftur. Ný run með
+sömu merkingu stöðvast ef opið eða lokað PR vísar í `Issue #N`, eða `Copilot`
+er þegar úthlutað. Ef branchinn er þegar til staðar er ekki skrifað yfir hana.
+Notið `workflow_dispatch` með Issue-númeri sem eina örugga handvirka endurræsingu
+fyrir samþykkta bilun.
 
 Ný Issue ræsist af Issue-atburði án handvirkrar GitHub Actions keyrslu. Ef
-OpenHands er ekki stillt á `LLM_API_KEY` og líkan tekur Copilot sjálfkrafa við.
+OpenHands er ekki stillt, mistekst eða stöðvar óleyfilegar breytingar tekur
+Copilot sjálfkrafa við.
 
 ## Sönnun og útgáfa
 
