@@ -57,7 +57,7 @@ jobs:
           jq -e '.labels | any(.name == "oh-ready")' <<<"$issue_json" >/dev/null
 
           git fetch origin main --quiet
-          if ! git diff --quiet "$HEAD_SHA^" "$HEAD_SHA" -- CNAME; then
+          if ! git diff --quiet origin/main..."$HEAD_SHA" -- CNAME; then
             echo "CNAME changed; refusing automatic release"
             exit 1
           fi
@@ -80,6 +80,5 @@ jobs:
         run: |
           pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --head "$HEAD_BRANCH" --json number --jq '.[0].number // empty')
           if [ -n "$pr" ]; then
-            gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body "**DONE** — automatic release gate passed for \
-            [36m$HEAD_SHA[0m. GitHub Pages deployment is now the release step."
+            gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body "**DONE** — automatic release gate passed for $HEAD_SHA. GitHub Pages deployment is now the release step."
           fi
