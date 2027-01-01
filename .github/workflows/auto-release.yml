@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   release:
-    if: github.event.workflow_run.conclusion == 'success'
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -37,20 +37,37 @@ jobs:
             printf 'eligible=false\nreason=%s\n' "$1" >> "$GITHUB_OUTPUT"
             exit 0
           }
+          skip() {
+            echo "Skipping release: $1"
+            printf 'eligible=skip\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          fetch_pr() {
+            gh pr view "$pr_number" --repo "$GITHUB_REPOSITORY" \
+              --json number,title,body,isDraft,isCrossRepository,headRefOid,labels,mergeable,baseRefName
+          }
+          check_pr_identity() {
+            test "$(jq -r '.isCrossRepository' <<<"$pr_json")" = false \
+              || skip "PR is not from this repository"
+            test "$(jq -r '.headRefOid' <<<"$pr_json")" = "$HEAD_SHA" \
+              || skip "PR head no longer matches the successful CI commit"
+          }
 
           echo "Verifying successful CI run $RUN_ID for $HEAD_SHA on $HEAD_BRANCH"
           case "$HEAD_BRANCH" in
             openhands/*|copilot/*) ;;
-            *) block "Branch is outside automatic release scope" ;;
+            *) skip "Branch is outside automatic release scope" ;;
           esac
 
-          pr_number=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --head "$HEAD_BRANCH" \
-            --json number --jq '.[0].number // empty')
-          [ -n "$pr_number" ] || block "No open PR for this branch"
+          prs=$(gh api --method GET --paginate "repos/$GITHUB_REPOSITORY/pulls" \
+            -f state=open -f per_page=100 -f "head=${GITHUB_REPOSITORY%%/*}:$HEAD_BRANCH" \
+            | jq -r '.[] | select(.head.repo.full_name == env.GITHUB_REPOSITORY and .head.ref == env.HEAD_BRANCH) | .number')
+          [ -n "$prs" ] || skip "No open PR from this repository for this branch"
+          [[ "$prs" != *$'\n'* ]] || skip "Multiple matching PRs"
+          pr_number=$prs
+          pr_json=$(fetch_pr)
+          check_pr_identity
           printf 'pr_number=%s\n' "$pr_number" >> "$GITHUB_OUTPUT"
-
-          pr_json=$(gh pr view "$pr_number" --repo "$GITHUB_REPOSITORY" \
-            --json number,title,body,isDraft,headRefOid,labels,mergeable,baseRefName)
           body=$(jq -r '.body // ""' <<<"$pr_json")
           issue=$(release_issue_number "$body") || block "PR must reference exactly one Issue"
           issue_json=$(gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json state,labels,url)
@@ -67,24 +84,33 @@ jobs:
               block "PR title still starts with [WIP] after five minutes"
             fi
             sleep 10
-            pr_json=$(gh pr view "$pr_number" --repo "$GITHUB_REPOSITORY" \
-              --json number,title,body,isDraft,headRefOid,labels,mergeable,baseRefName)
+            pr_json=$(fetch_pr)
+            check_pr_identity
             title=$(jq -r '.title' <<<"$pr_json")
           done
 
+          for attempt in {0..6}; do
+            [ "$(jq -r '.mergeable' <<<"$pr_json")" = UNKNOWN ] || break
+            [ "$attempt" -lt 6 ] || break
+            sleep 10
+            pr_json=$(fetch_pr)
+            check_pr_identity
+          done
+
+          case "$(jq -r '.title' <<<"$pr_json")" in
+            '[WIP]'*) block "PR title starts with [WIP]" ;;
+          esac
           body=$(jq -r '.body // ""' <<<"$pr_json")
           updated_issue=$(release_issue_number "$body") \
             || block "PR must reference exactly one Issue"
           test "$updated_issue" = "$issue" \
-            || block "PR Issue reference changed while waiting for [WIP] to clear"
+            || block "PR Issue reference changed while waiting"
           issue_json=$(gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json state,labels,url)
           test "$(jq -r '.url' <<<"$issue_json")" = "$issue_url" \
             || block "Could not confirm the referenced Issue"
 
           test "$(jq -r '.isDraft | type' <<<"$pr_json")" = boolean \
             || block "Could not determine PR draft status"
-          test "$(jq -r '.headRefOid' <<<"$pr_json")" = "$HEAD_SHA" \
-            || block "PR head does not match the successful CI commit"
           test "$(jq -r '.baseRefName' <<<"$pr_json")" = main \
             || block "PR base is not main"
           test "$(jq -r '.mergeable' <<<"$pr_json")" = MERGEABLE \
@@ -156,6 +182,7 @@ jobs:
         id: verify
         if: always() && steps.merge.outputs.merged == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           MERGE_SHA: ${{ steps.merge.outputs.merge_sha }}
         shell: bash
         run: |
@@ -180,7 +207,7 @@ jobs:
           echo "Live site did not show $version, $MERGE_SHA, and the 2027 announcement"
           exit 1
       - name: Report release status
-        if: always()
+        if: always() && steps.gates.outputs.eligible != 'skip'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ steps.gates.outputs.pr_number }}

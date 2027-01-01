@@ -19,7 +19,9 @@ jobs:
           node-version: 26
       - run: npm install --no-save --ignore-scripts playwright-core@1.66.1
       - name: Test release gate helpers
-        run: bash tests/auto-release-gates.test.sh
+        run: |
+          bash tests/auto-release-gates.test.sh
+          bash tests/auto-release-workflow.test.sh
       - name: Install Edge only when unavailable
         shell: bash
         run: |

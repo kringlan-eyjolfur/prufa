@@ -27,7 +27,8 @@ sameiningunni; eigandi sameinar slík PR handvirkt.
 
 Sjálfvirk sameining stoppar ef:
 
-- grein er ekki `openhands/*` eða `copilot/*`;
+- CI-keyrsla eða PR kemur úr öðru repository, eða grein er ekki
+  `openhands/*` eða `copilot/*`;
 - PR-titill byrjar enn á `[WIP]` eftir 5 mínútur eða base er ekki `main`;
 - PR head SHA passar ekki við grænu `Prufa CI` run;
 - breytingar eru tómar, PR eða Issue er `blocked`, Issue er lokuð, vantar `ready`
@@ -36,6 +37,9 @@ Sjálfvirk sameining stoppar ef:
 - `CNAME` breyttist;
 - skrá utan leyfilegs prufusvæðis breyttist (þ.m.t. öll `.github/` og `AGENTS.md`);
 - PR er ekki mergeable eða fyrsta CI er ekki grænt.
+
+`UNKNOWN` mergeable-staða er endurathuguð í allt að eina mínútu. Keyrslur utan
+umfangs, án opins PR eða með úreltan head SHA eru hunsaðar án athugasemda.
 
 Leyfilegt svæði er `index.html`, `browser.cjs`, `README.md` og `docs/`. Síðan
 hefur enga Azure, Cloudflare, backend eða DNS breytingu.
