@@ -1,18 +1,65 @@
 # Kringlan – prufusíða
 
-Opnaðu index.html beint í vafra. Engin uppsetning þarf fyrir síðuna.
+Opinber GitHub Pages prufusíða fyrir `prufa.kringlan.is`.
 
-## Sjálfvirkt próf
+## Markmið
 
-Með Node.js 26 og Microsoft Edge uppsett skaltu keyra í möppu verkefnisins
+`kringlan-eyjolfur/prufa` er örugg, afmörkuð test-síða fyrir að sanna verkflæði
+OpenHands Cloud frá GitHub Issue yfir skýútfærslu og PR að sannreyndum útgáfum.
+Hún er ekki staging fyrir Forms, Ticket, Azure eða Cloudflare.
 
-```
-npm install --no-save --ignore-scripts playwright-core@1.66.1
-node browser.cjs index.html
-```
+## Hýsingarstaðreyndir
 
-Prófið hermir eftir 320 og 1440 punkta skjábreidd, tímabelti Tókýó og miðnætti á Íslandi. Það prófar mús, lyklaborð, þema, klukku, íslenska dagsetningu og viðbrögð við bilaðri klukku.
+- Repository: `kringlan-eyjolfur/prufa`
+- Pages branch: `main`
+- Pages source: repository root
+- Custom domain: `prufa.kringlan.is`
+- `CNAME`: verður alltaf `prufa.kringlan.is`
+- Hýsing: GitHub Pages
+- Útgáfa undir yfirferð: `v0.2.0`
+- Númer sýnilegt í síðu: `v0.2.0`
+- Source commit: birtur í síðunni út frá Pages build revision
+- Lokapróf: `Nú er komið árið 2027`
 
-## Útgáfa eftir samþykki
+Síðan er sjálfstæð HTML/CSS/JavaScript síða án smíðaskrefs, ytra API-kalls,
+myndasafns, leturhýsingar, backend eða framleiðslulausnar.
 
-Yfirfara breytingar og samþykkja sérstaklega hýsingu, útgáfu og DNS. Setja aðeins index.html í rót sérstaks kyrrstæðs vefsvæðis án byggingarskrefs. Prófa á lokuðu svæði. Skrá fyrri DNS-gildi og útgáfu áður en prufa.kringlan.is er tengt samkvæmt leiðbeiningum hýsingaraðila. Staðfesta HTTPS og endurtaka prófin. Við bilun endurheimta fyrri útgáfu og DNS.
+## Virkni
+
+- Lifandi klukka og íslensk dagsetning í `Atlantic/Reykjavik`.
+- Aðgengileg stjórntæki, lyklaborðsfókus og ljós/dökk þema.
+- Raunverulegt próf á sýndum tíma og dagsetningu.
+- Responsive stjórnborð fyrir 320 px og skjáborð.
+- Sýnir „Nú er komið árið 2027“, útgáfu og source commit.
+
+## OpenHands Cloud verkferli
+
+1. Verk birtist sem GitHub Issue með afmarkaðri kröfu og `oh-ready` merki.
+2. OpenHands Cloud tekur Issue í annað vinnusvæði og vinnur á sérstakri grein.
+3. Breytingar eru tengdar við Issue og skilað sem einn PR.
+4. `Prufa CI` keyrir Microsoft Edge í GitHub Actions við 320 og 1440 px.
+5. Yfirferð staðfestir commit, Actions run, hýsingarupplýsingar og útgáfutexta.
+6. Aðeins eftir samþykki Eyjólfs er PR sameinaður; GitHub Pages gefur síðan út.
+
+Nánari kerfislýsing, ábyrgð, kostnaðarlás, release gates og rollback eru í
+[`docs/cloud-test-system.md`](docs/cloud-test-system.md). OpenHands/Copilot
+vinnureglur eru í [`AGENTS.md`](AGENTS.md).
+
+## Prófanir í skýinu
+
+`.github/workflows/prufa-ci.yml` notar Node.js 26 og Playwright með Microsoft
+Edge. Prófið hindrar ytri netbeiðnir og staðfestir klukku yfir miðnætti, þemu
+með mús og lyklaborði, bilanaskráningu, focus, overflow, reduced motion,
+útgáfunúmer, source commit og 2027-texta.
+
+Skýprófið notar GitHub Actions. Það notar hvorki staðbundið Ollama, greidd
+AI-API, Azure, Cloudflare né annað backend.
+
+## Útgáfa og rollback
+
+1. Yfirfara PR og græna GitHub Actions run.
+2. Samþykkja PR handvirkt.
+3. Sameina í `main` aðeins eftir útgáfusamþykki.
+4. Staðfesta Pages build, HTTPS, `v0.2.0` og „Nú er komið árið 2027“ á léninu.
+5. Við bilun opna rollback PR sem endurheimtir síðustu sannreyndu grænu útgáfu.
+6. Breyta aldrei DNS eða `CNAME` sem hluta af rollback.
