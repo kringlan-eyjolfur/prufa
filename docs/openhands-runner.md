@@ -9,11 +9,12 @@ getur ekki orðið meira en ein fyrir hvert Issue.
 
 OpenHands hleðst frá fastfestum `openhands-sdk==1.73.1` og
 `openhands-tools==1.73.1`. Móttaka er ekki sönnuð af merki einu og sér: workflow
-skrifar keyrsluslóð á Issue, keyrir líkanakall í OpenHands, staðfestir breytingar
-og opnar PR. Ef samanstilling, kostnaðarhlið eða líkanakall bilar, skrifast
-`BLOCKED` með run-slóð og ekkert er gefið út.
+skrifar keyrsluslóð á Issue, reynir líkanakall í OpenHands, staðfestir breytingar
+og opnar PR. Ef samanstilling, kostnaðarhlið eða líkanakall vantar er verkefninu
+sjálfkrafa úthlutað á GitHub Copilot `@copilot`, sem heldur áfram útfærslu á
+sömu Issue. Þetta er áætluð varaleið, ekki BLOCKED villutilvik.
 
-## Nauðsynlegar stillingar
+## Nauðsynlegar stillingar fyrir OpenHands
 
 Repository secret:
 
@@ -21,14 +22,18 @@ Repository secret:
 
 Repository variables:
 
-- `OPENHANDS_LLM_MODEL`: valið og samþykkt líkan, skylt;
+- `OPENHANDS_LLM_MODEL`: valið og samþykkt líkan;
 - `OPENHANDS_LLM_BASE_URL`: valfrjáls base URL ef lykillinn notar annan endapunkt;
 - `OPENHANDS_MAX_ITERATIONS`: 1–50, sjálfgefið 30;
 - `OPENHANDS_MAX_OUTPUT_TOKENS`: 512–16000, sjálfgefið 6000;
 - `OPENHANDS_MAX_BUDGET_USD`: stærra en 0 og mest 1.00, sjálfgefið 0.50.
 
+Ef `LLM_API_KEY` eða `OPENHANDS_LLM_MODEL` vantar þarf ekki handvirka
+GitHub Actions endurræsingu: Issue fær Copilot handoff og verður áfram í opnu,
+rekjanlegu flæði. Enginn nýr API-lykill má bætast við án samþykkis eiganda.
+
 GitHub Models er ekki nothæft vegna þess að þjónustan var lögð niður 30. júlí
-2026. Enginn nýr API-lykill má bætast við án samþykkis eiganda.
+2026.
 
 ## Öryggi og afmörkun
 
@@ -48,16 +53,14 @@ grein og PR.
 Hvert Issue með PR er ekki tekið aftur. Ný run með sömu merkingu stöðvast ef opið
 eða lokað PR vísar í `Issue #N`. Ef branchinn er þegar til staðar er ekki
 skrifað yfir hana. Notið `workflow_dispatch` með Issue-númeri sem eina örugga
-handvirka endurræsingu fyrir bilun eða fyrri stöðu sem tapaðist.
+handvirka endurræsingu fyrir bilun sem gerðist áður en Copilot handoff var bætt við.
 
-Fyrsta keyrsla fyrir núverandi #13 krefst einnar handvirkrar útgáfu frá eiganda
-eftir að workflow er sameinaður, því Issue-atburðurinn átti sér stað áður en
-workflow var til á `main`. Næstu Issues ræsast af Issue-atburði án handvirkrar
-GitHub Actions keyrslu.
+Ný Issue ræsist af Issue-atburði án handvirkrar GitHub Actions keyrslu. Ef
+OpenHands er ekki stillt á `LLM_API_KEY` og líkan tekur Copilot sjálfkrafa við.
 
 ## Sönnun og útgáfa
 
-Hver keyrsla birtir OpenHands SDK-kostnað, changed-file lista, run-slóð og PR-slóð.
-`Prufa CI` og gildandi sjálfvirka útgáfuhlið sjá svo um próf, sameiningu og Pages
-staðfestingu. Workflow-skrár eru alltaf útilokaðar úr sjálfvirkri sameiningu og
-þurfa sameiningu/eigendayfirferð í þessari PR.
+Hver keyrsla birtir OpenHands móttöku, handoff eða SDK-kostnað, changed-file
+lista, run-slóð og PR-slóð. `Prufa CI` og gildandi sjálfvirka útgáfuhlið sjá svo
+um próf, sameiningu og Pages staðfestingu. Workflow-skrár eru alltaf útilokaðar úr
+sjálfvirkri sameiningu og þurfa eigendayfirferð.
