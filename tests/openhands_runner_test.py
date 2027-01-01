@@ -73,7 +73,7 @@ class DiffGuardTests(unittest.TestCase):
         paths = ["index.html", "docs/release.md", "tests/release_test.py"]
         self.in_workspace(paths)
         with mock.patch.object(RUNNER, "changed_paths", return_value=paths):
-            self.assertEqual(RUNNER.verify_diff(), sorted(paths))
+            self.assertEqual(RUNNER.verify_diff(), paths)
 
     def test_rejects_workflow_changes(self) -> None:
         path = ".github/workflows/unsafe.yml"
