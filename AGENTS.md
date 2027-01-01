@@ -1,36 +1,37 @@
 # AGENTS
 
-## Tilgangur
+## Tilgangur og routing
 
-Þetta repository er einangruð prufusíða OpenHands Cloud fyrir `prufa.kringlan.is`.
+Þetta repository er einangruð prufusíða OpenHands fyrir `prufa.kringlan.is`.
 Hún er ekki hluti af Forms, Ticket, Azure, Cloudflare eða framleiðslu Forms.
+
+## Hvaða umhverfi tekur verkið
+
+- **Sjálfgefið:** `execution:local-windows` — verkefnið fer á staðbundnu Windows
+  OpenHands vélina eiganda.
+- **Aðeins eftir beinan valkost:** `execution:openhands-cloud` — OpenHands Cloud
+  tekur við. Hvorki Copilot né OpenHands má setja þetta label sjálfkrafa.
+- `ready` sýnir að Issue er tilbúið, ekki hvar það keyrir.
+- Ef bæði execution-label eru til, eða ekkert execution-label, skal vinna stöðvast
+  sem `BLOCKED`; ekki giska á routing. Ný Issue-form setur alltaf eitt label.
 
 ## Obligatorískar reglur
 
 1. Lestu opin Issues, PR, `README.md`, `docs/cloud-test-system.md` og `docs/auto-release.md` áður en vinna hefst.
 2. Vinna áfram í opinni grein/PR ef sama verk er þegar í vinnslu; stofna ekki tvítekinn PR.
-3. Vinna aðeins í skýinu (OpenHands Cloud, GitHub Copilot Cloud eða GitHub Actions).
-4. Breyta ekki DNS eða `CNAME`; hýsingin er `kringlan-eyjolfur/prufa` á GitHub Pages.
-5. Engin leyndarmál, token, ytri API-köll, greidd AI-þjónusta eða ný þjónusta/gjöld.
-6. Keyra prófin í `.github/workflows/prufa-ci.yml` í GitHub Actions. Ekki fullyrða að próf standist án grænnar run-URL.
-7. Í þessari prufusíðu má útgáfa fara sjálfkrafa eftir hliðið í `auto-release.yml`; ekki beita því á önnur repositories.
-8. Eftir breytingu skal útgáfunúmer, source commit og „Nú er komið árið 2027“ haldast sýnileg.
+3. Vinna aðeins í umhverfi sem routing-label leyfir. Local verk keyrir á Windows
+   OpenHands; Cloud verk keyrir í OpenHands Cloud eða GitHub Copilot Cloud.
+4. Breyta ekki DNS eða `CNAME`; hýsingin er GitHub Pages.
+5. Engin leyndarmál, token, greidd AI-þjónusta eða ný þjónusta/gjöld.
+6. Keyra prófin í `.github/workflows/prufa-ci.yml` í GitHub Actions. Ekki fullyrða
+   að próf standist án grænnar run-URL.
+7. Sjálfvirk útgáfa gildir aðeins um þetta prufurepo.
+8. Viðhalda útgáfunúmeri, source commit og „Nú er komið árið 2027“.
 
-## Sönnunarkröfur
+## PR-sönnun og lokaútgáfa
 
-PR skal sýna:
-
-- `Issue #N` fyrir opin Issue með `oh-ready` — ekki `Closes`, `Fixes` eða `Resolves`;
-- commit SHA og útgáfu í síðunni;
-- GitHub Actions run með 320 og 1440 px;
-- enga ytri netbeiðni;
-- músar- og lyklaborðspróf, fókus, responsive overflow, þema, klukku yfir miðnætti og reduced motion;
-- óbreytt `CNAME`;
-- skýran útgáfu- eða blocker-stöðu, ekki óstaðfesta staðhæfingu.
-
-## Sjálfvirk lokaútgáfa
-
-`auto-release.yml` keyrir eftir grænan `Prufa CI`, sannreynir hliðið, squash-sameinar
-PR og lætur GitHub Pages deploya. `verify-pages.yml` staðfestir síðan lén,
-útgáfunúmer, build commit og 2027-texta. `blocked` label eða brotið gate stöðvar hana.
-Issues halda áfram opnum og verða skráning release-historíu.
+- PR vísar `Issue #N`, ekki closing keyword.
+- Issue er `ready` með nákvæmlega einu execution-label.
+- Grænt CI, óbreytt CNAME og leyfilegur diff virkja `auto-release.yml`.
+- `blocked` label eða brotið gate stöðvar hana.
+- Issue helst opið sem release-historía.

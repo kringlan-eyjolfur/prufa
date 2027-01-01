@@ -1,52 +1,58 @@
-# OpenHands Cloud — sjálfvirk og gjaldfrjáls uppsetning
+# OpenHands Cloud — handvirkt Cloud-val, local Windows sem sjálfgefið
 
-## Hvaða hlutum er sjálfvirkt
+## Routing-regla
 
-OpenHands Cloud tekur `oh-ready` Issue, vinnur á sérstakri grein og opnar PR með
-`Issue #N`. `Prufa CI` keyrir, `Automatic release` squash-sameinar þegar hard gates
-standast og GitHub Pages gefur út. `Verify Pages release` staðfestir lén, útgáfu,
-build commit og 2027-texta.
+GitHub Issue routing er frumorsök verkið:
 
-## Ókeypis mörk
+| Labels | Umhverfi | Trigger |
+|---|---|---|
+| `ready` + `execution:local-windows` | Local Windows OpenHands | staðbundin vél pollar/bíður Issue |
+| `ready` + `execution:openhands-cloud` | OpenHands Cloud | OpenHands Cloud trigger |
+| Ekkert eða bæði execution-label | Óvíst / `BLOCKED` | enginn trigger |
 
-- Opnari repo + GitHub Pages + standard GitHub-hosted Actions: ókeypis.
-- OpenHands Cloud single-user cloud þjónustan sjálf er skráð free.
-- Enginn greiddur LLM key, addon eða önnur þjónusta má tengjast án sérstakrar
-  samþykktar. Ef free kvóti/key er ekki til staðar verður atburður `BLOCKED`.
+Sjálfgefið Issue-form býr til `execution:local-windows`. Til að senda til Cloud
+þarf eigandi að velja sérform `OpenHands Cloud verk` eða bæta beinlínis við
+`execution:openhands-cloud` og fjarlægja local-labelið. Enginn agent má gera það
+sjálfkrafa.
 
-## Stilla einu sinni af eiganda
+## Cloud trigger
 
-1. Skráðu þig inn í OpenHands Cloud með GitHub.
-2. Settings → Integrations → GitHub.
-3. Veldu aðeins `kringlan-eyjolfur/prufa`.
-4. Staðfestu Issue, PR, Contents, Actions og Workflow scope; ekki secrets eða
-   organization-wide admin.
-5. Stofnaðu automation trigger fyrir Issue label `oh-ready`.
-6. OpenHands opnar PR á `openhands/*` grein með `Issue #N`; enginn push á main.
-7. Settu kostnaðarlás/kvóta í 0 gjöld: enginn paid key eða cloud addon.
-8. Samþykktu fyrsta nýja workflow-run með **Approve and run workflows** í GitHub.
+OpenHands Cloud automation hlustar aðeins á:
 
-OpenHands Cloud er ekki fullsannað fyrr en `oh-ready` Issue skapar PR sjálfkrafa
-og PR/CI/deploy eru rekjanleg í GitHub.
+- Issue with label `ready`;
+- og label `execution:openhands-cloud`;
+- ekki label `execution:local-windows`;
+- ekki `blocked`.
 
-## Útgáfu- og Issue-regla
+Local Windows automation hlustar aðeins á:
 
-- `Issue #N` vísar í Issue án þess að loka því.
-- `Automatic release` krefst opins `oh-ready` Issue og græns CI.
-- Auto-merge gildir aðeins um þessa prufusíðu.
-- Issue helst opið sem release-historía.
-- `blocked` label, CNAME-breyting, óleyfileg skrá eða misræmi SHA stöðvar útgáfu.
+- Issue with label `ready`;
+- og label `execution:local-windows`;
+- ekki label `execution:openhands-cloud`;
+- ekki `blocked`.
 
-## Eftir bootstrap
+Þetta tryggir að Issue fari aðeins á einn stað og að Cloud sé aldri sjálfgefið.
 
-Eftir fyrsta samþykkta CI run og bootstrap-PR er ekkert handvirkt merge. Hvert
-næsta OpenHands/Copilot PR fer sjálfkrafa í gegnum CI, merge, Pages build og
-public read-back. DNS/CNAME er óbreytt.
+## Eitt skipti af eiganda
 
-## Mótframkvæmd
+Í OpenHands Cloud:
 
-- Enginn token í kóða eða repository secrets.
-- Enginn greiddur API key án sérstakrar samþykktar.
-- Engin bypass á fyrsta workflow-gate.
-- Engin handvirk merge-aðgerð fyrir staðlaða prufuútgáfu eftir bootstrap.
-- Engin auto-release á öðrum repos.
+1. Tengja GitHub repo `kringlan-eyjolfur/prufa`.
+2. Staðfesta takmarkaða Issue/PR/Contents/Actions/Workflow scope.
+3. Stofna trigger fyrir `execution:openhands-cloud` **og** `ready`.
+4. Enginn trigger fyrir `ready` eitt og sér.
+5. Setja kostnaðar- eða kvótalás í 0 greidd gjöld; enginn paid LLM key án samþykkis.
+6. Prófa eitt Cloud Issue og staðfesta að local Windows hafi ekki tekið það.
+
+Í local Windows vél:
+
+1. Poll/trigger hlustar á `execution:local-windows` **og** `ready`.
+2. Hún má ekki taka Issue sem hefur `execution:openhands-cloud`.
+3. Hún skráir móttöku, branch og PR hlekk á Issue.
+4. Hun skal hætta ef báðar eða engin execution-label eru til.
+
+## Næsta verkferli og útgáfa
+
+Bæði Cloud og local opna PR á sérgrein með `Issue #N`. `Prufa CI`,
+`Automatic release` og `Verify Pages release` eru sameiginlegir óháð
+framkvæmdarstað. Ekki breyta CNAME/DNS, bæta kostnaði eða loka Issue.

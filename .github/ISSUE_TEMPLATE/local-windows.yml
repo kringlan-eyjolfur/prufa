@@ -1,0 +1,43 @@
+name: Verk fyrir local Windows
+
+description: Sjálfgefið inntak — keyrt á staðbundinni Windows-vél eiganda.
+title: "Local: <verk>"
+labels:
+  - enhancement
+  - ready
+  - execution:local-windows
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Þetta er sjálfgefna leiðin. Verkefnið fer á local Windows OpenHands vélina.
+        Bættu `execution:openhands-cloud` aðeins við ef þú vilt sérstaklega Cloud.
+  - type: input
+    id: goal
+    attributes:
+      label: Markmið
+      description: Ein nákvæm útgáfa sem framkvæmdaraðili á að framkvæma.
+      placeholder: Bæta við…
+    validations:
+      required: true
+  - type: textarea
+    id: requirements
+    attributes:
+      label: Kröfur og samþykktarskil
+      description: Skrifaðu prófanlegar kröfur og hvað telst fullbúið.
+    validations:
+      required: true
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Ekki í umfangi
+      description: Tilgreindu DNS, gjöld, leyfis- eða þjónustubreytingar sem ekki mega fara fram.
+      placeholder: Engar DNS-breytingar, ný þjónusta, leyndarmál eða gjöld.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Tiltæk sönnun
+      description: Tenglar, skjámyndir, fyrri PR eða villuskilaboð.
+      placeholder: N/A

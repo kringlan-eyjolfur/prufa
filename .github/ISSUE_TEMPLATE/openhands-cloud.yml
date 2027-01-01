@@ -1,20 +1,21 @@
 name: OpenHands Cloud verk
-description: Afmörkuð vinna á prufusíðunni með skýja-PR og GitHub Actions sönnun.
-title: "OpenHands: <verk>"
+description: Tiltekinn Cloud-valkostur — ekki sjálfgefið fyrir önnur verkefni.
+title: "Cloud: <verk>"
 labels:
   - enhancement
-  - oh-ready
+  - ready
+  - execution:openhands-cloud
 body:
   - type: markdown
     attributes:
       value: |
-        Þetta form býr til sjálfvirka OpenHands Cloud inntökuna. Vinnandi umsjónarmaður
-        les `README.md`, `AGENTS.md` og `docs/cloud-test-system.md` áður en vinnan hefst.
+        Þetta form er eingöngu fyrir vinnu sem eigandi hefur valið sérstaklega fyrir
+        OpenHands Cloud. Öll önnur verkefni fara á local Windows vélina.
   - type: input
     id: goal
     attributes:
       label: Markmið
-      description: Ein nákvæm útgáfa sem OpenHands á að framkvæma.
+      description: Ein nákvæm útgáfa sem OpenHands Cloud á að framkvæma.
       placeholder: Bæta við…
     validations:
       required: true
@@ -23,27 +24,26 @@ body:
     attributes:
       label: Kröfur og samþykktarskil
       description: Skrifaðu prófanlegar kröfur og hvað telst fullbúið.
-      placeholder: "- Síðan sýnir…\n- CI sannreynir…"
     validations:
       required: true
   - type: textarea
     id: out_of_scope
     attributes:
       label: Ekki í umfangi
-      description: Tilgreindu sérstaklega DNS, útlit, backend, gjöld eða aðra hluti sem ekki má breyta.
+      description: Tilgreindu sérstaklega DNS, útgáfu, gjöld eða þjónustubreytingar sem ekki mega fara fram.
       placeholder: Engar DNS-breytingar, ný þjónusta, leyndarmál eða gjöld.
     validations:
       required: true
   - type: checkboxes
-    id: gates
+    id: cloud_gate
     attributes:
-      label: Skylduhlið
+      label: Cloud-gátt
       options:
-        - label: Vinna aðeins í OpenHands Cloud, GitHub Copilot Cloud eða GitHub Actions.
+        - label: Ég vel sérstaklega OpenHands Cloud fyrir þetta Issue.
           required: true
-        - label: Ekki sameina PR, loka Issue, breyta DNS eða gefa út án samþykkis Eyjólfs.
+        - label: Cloud keyrsla þarf að nota grænan free-plan kvóta eða stoppa sem BLOCKED.
           required: true
-        - label: GitHub Actions skal sanna lokaútkomuna; ekkert óstaðfest próf má fullyrða.
+        - label: PR verður tengt með Issue #N og lokar ekki Issue.
           required: true
   - type: textarea
     id: evidence
