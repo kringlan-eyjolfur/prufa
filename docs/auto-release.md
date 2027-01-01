@@ -1,42 +1,38 @@
-# Sjálfvirk prufuútgáfa
+# Sjálfvirk prufuútgáfa og execution routing
 
-Þessi afmarkaða GitHub Pages síða notar sjálfvirka útgáfu. Reglan gildir aðeins
-fyrir `kringlan-eyjolfur/prufa` og ekki fyrir Forms, Ticket eða önnur kerfi.
+## Routing er alltaf ákveðið í GitHub Issue
 
-## Hvaða aðgerð ræsir útgáfu
+- `execution:local-windows` er sjálfgefið úr local Issue-form.
+- `execution:openhands-cloud` verður aðeins valið sérstaklega í Cloud Issue-form
+  eða af eiganda áður en `ready` er bætt við.
+- Bæði eða hvortugt vantar = `BLOCKED`; enginn agent giskar.
+- `ready` segir að verkið sé tilbúið, ekki hvar það keyrir.
 
-1. Opin Issue er merkt `oh-ready`.
-2. OpenHands/Copilot vinnur á `openhands/*` eða `copilot/*` grein.
-3. PR tengir Issue með textanum `Issue #N`; þessi vísun lokar Issue ekki.
-4. `Prufa CI` keyrir Microsoft Edge við 320 og 1440 px og verður `success`.
-5. `Automatic release` keyrir sjálfkrafa, staðfestir hlið og squash-sameinar PR.
+## Trigger
+
+1. Opin Issue hefur `ready` og nákvæmlega eitt execution-label.
+2. Rétt keyrandi umhverfi tekur verkið: local Windows eða OpenHands Cloud.
+3. Vinnandi opnar grein `openhands/*` eða `copilot/*` og PR með `Issue #N`.
+4. `Prufa CI` keyrir Edge við 320/1440 px og verður `success`.
+5. `Automatic release` sannreynir routing, SHA, Issue, CNAME og diff og squash-sameinar.
 6. GitHub Pages deployar `main`.
-7. `Verify Pages release` staðfestir útgáfu, build commit og 2027-texta á léninu.
+7. `Verify Pages release` sannreynir lén, version, commit og 2027-texta.
 
-Eftir að OpenHands Cloud hefur opnað PR þarf enginn handvirkur merge eða
-útgáfu-skipun.
+## Cloud vs. local
+
+OpenHands Cloud trigger má aðeins hlusta á `ready` +
+`execution:openhands-cloud` og stoppar ef local label er einnig til.
+
+Local Windows trigger má aðeins hlusta á `ready` + `execution:local-windows` og
+stoppar ef Cloud label er til. Allt nýtt hefðbundið Issue-form fer local.
 
 ## Hörð gát
 
-Sjálfvirk sameining stoppar ef:
+Sjálfvirk sameining stoppar ef route er óljós, Issue er lokað, `ready` vantar,
+branch/PR er röng, SHA misræmist, CNAME breyttist, diff er utan allow-list,
+`blocked` label er til eða CI er ekki grænt.
 
-- grein er ekki `openhands/*` eða `copilot/*`;
-- PR er draft eða hefur ekki base `main`;
-- PR head SHA passar ekki við grænu `Prufa CI` run;
-- Issue er ekki opin eða hefur ekki `oh-ready`;
-- PR er merkt `blocked`;
-- `CNAME` breyttist;
-- skrá utan leyfilegs prufusvæðis breyttist;
-- PR er ekki mergeable eða fyrsta CI er ekki grænt.
+## Hvað er sjálfvirkt eftir bootstrap
 
-Leyfilegt svæði er `index.html`, `browser.cjs`, README/AGENTS, `docs/`, Issue
-forms og workflows. Síðan hefur enga Azure, Cloudflare, backend eða DNS breytingu.
-
-## Pages-staðfesting og rollback
-
-Pages build er release-run. Útgáfan telst tilbúin þegar Pages build og
-`Verify Pages release` eru græn og `https://prufa.kringlan.is` sýnir rétt
-útgáfunúmer, build SHA og „Nú er komið árið 2027“.
-
-Við bila er sjálfvirkri útgáfu stopp og síðasta græna Pages útgáfa endurheimt með
-sérstökum rollback PR. Engin DNS-breyting eða Issue-lokun á sér stað.
+Eftir fyrsta samþykkt workflow gate þarf enginn handvirkur merge. Cloud-val er
+samt áfram handvirk Issue-routing ákvörðun eiganda; það verður ekki sjálfgefið.
