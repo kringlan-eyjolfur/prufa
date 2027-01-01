@@ -7,78 +7,243 @@ on:
 
 permissions:
   contents: write
+  issues: write
+  pages: write
   pull-requests: write
-  issues: read
 
 jobs:
   release:
-    if: github.event.workflow_run.conclusion == 'success'
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-          ref: ${{ github.event.workflow_run.head_sha }}
-      - name: Verify release gates and merge
+          fetch-depth: 1
+          ref: main
+      - name: Verify release gates
+        id: gates
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+        shell: bash
         run: |
           set -euo pipefail
+          source scripts/auto-release-gates.sh
+          block() {
+            echo "Release blocked: $1"
+            printf 'eligible=false\nreason=%s\n' "$1" >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          skip() {
+            echo "Skipping release: $1"
+            printf 'eligible=skip\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          fetch_pr() {
+            gh pr view "$pr_number" --repo "$GITHUB_REPOSITORY" \
+              --json number,title,body,isDraft,isCrossRepository,headRefOid,labels,mergeable,baseRefName
+          }
+          check_pr_identity() {
+            test "$(jq -r '.isCrossRepository' <<<"$pr_json")" = false \
+              || skip "PR is not from this repository"
+            test "$(jq -r '.headRefOid' <<<"$pr_json")" = "$HEAD_SHA" \
+              || skip "PR head no longer matches the successful CI commit"
+          }
+
           echo "Verifying successful CI run $RUN_ID for $HEAD_SHA on $HEAD_BRANCH"
           case "$HEAD_BRANCH" in
             openhands/*|copilot/*) ;;
-            *) echo "Branch is outside automatic release scope"; exit 0 ;;
+            *) skip "Branch is outside automatic release scope" ;;
           esac
 
-          pr_number=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --head "$HEAD_BRANCH" \
-            --json number --jq '.[0].number // empty')
-          if [ -z "$pr_number" ]; then echo "No open PR for this branch"; exit 0; fi
-          pr_json=$(gh pr view "$pr_number" --repo "$GITHUB_REPOSITORY" \
-            --json number,body,draft,headRefOid,labels,mergeable,baseRefName)
-          test "$(jq -r '.draft' <<<"$pr_json")" = false
-          test "$(jq -r '.headRefOid' <<<"$pr_json")" = "$HEAD_SHA"
-          test "$(jq -r '.baseRefName' <<<"$pr_json")" = main
-          test "$(jq -r '.mergeable' <<<"$pr_json")" = MERGEABLE
-          if jq -e '.labels | any(.name == "blocked")' <<<"$pr_json" >/dev/null; then
-            echo "PR is blocked"
-            exit 0
-          fi
+          prs=$(gh api --method GET --paginate "repos/$GITHUB_REPOSITORY/pulls" \
+            -f state=open -f per_page=100 -f "head=${GITHUB_REPOSITORY%%/*}:$HEAD_BRANCH" \
+            | jq -r '.[] | select(.head.repo.full_name == env.GITHUB_REPOSITORY and .head.ref == env.HEAD_BRANCH) | .number')
+          [ -n "$prs" ] || skip "No open PR from this repository for this branch"
+          [[ "$prs" != *$'\n'* ]] || skip "Multiple matching PRs"
+          pr_number=$prs
+          pr_json=$(fetch_pr)
+          check_pr_identity
+          printf 'pr_number=%s\n' "$pr_number" >> "$GITHUB_OUTPUT"
+          body=$(jq -r '.body // ""' <<<"$pr_json")
+          issue=$(release_issue_number "$body") || block "PR must reference exactly one Issue"
+          issue_json=$(gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json state,labels,url)
+          issue_url=$(jq -r '.url' <<<"$issue_json")
+          printf 'issue_number=%s\nissue_url=%s\n' "$issue" "$issue_url" >> "$GITHUB_OUTPUT"
 
-          body=$(jq -r '.body' <<<"$pr_json")
-          issue=$(grep -Eo '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' <<<"$body" \
-            | grep -Eo '[0-9]+' | head -1 || true)
-          if [ -z "$issue" ]; then echo "PR must reference one Issue"; exit 1; fi
-          issue_json=$(gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json state,labels)
-          test "$(jq -r '.state' <<<"$issue_json")" = OPEN
-          jq -e '.labels | any(.name == "oh-ready")' <<<"$issue_json" >/dev/null
+          title=$(jq -r '.title' <<<"$pr_json")
+          for attempt in {0..30}; do
+            case "$title" in
+              '[WIP]'*) ;;
+              *) break ;;
+            esac
+            if [ "$attempt" -eq 30 ]; then
+              block "PR title still starts with [WIP] after five minutes"
+            fi
+            sleep 10
+            pr_json=$(fetch_pr)
+            check_pr_identity
+            title=$(jq -r '.title' <<<"$pr_json")
+          done
 
-          git fetch origin main --quiet
-          if ! git diff --quiet origin/main..."$HEAD_SHA" -- CNAME; then
-            echo "CNAME changed; refusing automatic release"
-            exit 1
-          fi
-          changed=$(git diff --name-only origin/main..."$HEAD_SHA")
-          forbidden=$(grep -Ev '^(index\.html|browser\.cjs|README\.md|AGENTS\.md|docs/.*|\.github/ISSUE_TEMPLATE/.*|\.github/workflows/.*)$' <<<"$changed" || true)
-          if [ -n "$forbidden" ]; then
-            echo "Files outside automatic release allow-list:"
-            printf '%s\n' "$forbidden"
-            exit 1
-          fi
+          for attempt in {0..6}; do
+            [ "$(jq -r '.mergeable' <<<"$pr_json")" = UNKNOWN ] || break
+            [ "$attempt" -lt 6 ] || break
+            sleep 10
+            pr_json=$(fetch_pr)
+            check_pr_identity
+          done
 
-          gh pr merge "$pr_number" --repo "$GITHUB_REPOSITORY" --squash --delete-branch
-          echo "Automatically merged PR #$pr_number after verified CI and oh-ready gates"
-      - name: Record automatic release
-        if: success()
+          case "$(jq -r '.title' <<<"$pr_json")" in
+            '[WIP]'*) block "PR title starts with [WIP]" ;;
+          esac
+          body=$(jq -r '.body // ""' <<<"$pr_json")
+          updated_issue=$(release_issue_number "$body") \
+            || block "PR must reference exactly one Issue"
+          test "$updated_issue" = "$issue" \
+            || block "PR Issue reference changed while waiting"
+          issue_json=$(gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json state,labels,url)
+          test "$(jq -r '.url' <<<"$issue_json")" = "$issue_url" \
+            || block "Could not confirm the referenced Issue"
+
+          test "$(jq -r '.isDraft | type' <<<"$pr_json")" = boolean \
+            || block "Could not determine PR draft status"
+          test "$(jq -r '.baseRefName' <<<"$pr_json")" = main \
+            || block "PR base is not main"
+          test "$(jq -r '.mergeable' <<<"$pr_json")" = MERGEABLE \
+            || block "PR is not mergeable"
+          pr_labels=$(jq -c '[.labels[].name]' <<<"$pr_json")
+          release_labels_blocked "$pr_labels" && block "PR is blocked"
+
+          test "$(jq -r '.state' <<<"$issue_json")" = OPEN \
+            || block "Referenced Issue is not open"
+          issue_labels=$(jq -c '[.labels[].name]' <<<"$issue_json")
+          release_labels_valid "$issue_labels" \
+            || block "Issue needs ready, exactly one valid execution: label, and no blocked label"
+
+          changed_file_list=$(gh api --paginate \
+            "repos/$GITHUB_REPOSITORY/pulls/$pr_number/files" --jq '.[].filename')
+          changed_files=()
+          if [ -n "$changed_file_list" ]; then
+            mapfile -t changed_files <<<"$changed_file_list"
+          fi
+          [ "${#changed_files[@]}" -gt 0 ] || block "PR contains no changes"
+          if grep -Fxq CNAME <<<"$changed_file_list"; then
+            block "CNAME changed"
+          fi
+          release_changed_files_allowed "${changed_files[@]}" \
+            || block "PR changes files outside the automatic release allow-list"
+
+          printf 'eligible=true\n' >> "$GITHUB_OUTPUT"
+          printf 'reason=All release gates passed\n' >> "$GITHUB_OUTPUT"
+      - name: Mark ready and merge
+        id: merge
+        if: steps.gates.outputs.eligible == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          PR_NUMBER: ${{ steps.gates.outputs.pr_number }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
         run: |
-          pr=$(gh pr list --repo "$GITHUB_REPOSITORY" --state merged --head "$HEAD_BRANCH" --json number --jq '.[0].number // empty')
-          if [ -n "$pr" ]; then
-            gh pr comment "$pr" --repo "$GITHUB_REPOSITORY" --body "**DONE** — automatic release gate passed for $HEAD_SHA. GitHub Pages deployment is now the release step."
+          set -euo pipefail
+          gh pr ready "$PR_NUMBER" --repo "$GITHUB_REPOSITORY"
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --squash --delete-branch --match-head-commit "$HEAD_SHA"
+          echo 'merged=true' >> "$GITHUB_OUTPUT"
+          merge_sha=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --json mergeCommit --jq '.mergeCommit.oid')
+          printf 'merge_sha=%s\n' "$merge_sha" >> "$GITHUB_OUTPUT"
+      - name: Reopen Issue if merge closed it
+        id: reopen
+        if: always() && steps.merge.outputs.merged == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_NUMBER: ${{ steps.gates.outputs.issue_number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          state=$(gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --json state --jq '.state')
+          if [ "$state" = CLOSED ]; then
+            gh issue reopen "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY"
           fi
+      - name: Request GitHub Pages build
+        id: pages
+        if: always() && steps.merge.outputs.merged == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+      - name: Verify live release
+        id: verify
+        if: always() && steps.merge.outputs.merged == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_SHA: ${{ steps.merge.outputs.merge_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          source scripts/auto-release-gates.sh
+          [ -n "$MERGE_SHA" ] || { echo "Merged commit SHA is unavailable"; exit 1; }
+          site_json=$(gh api "repos/$GITHUB_REPOSITORY/contents/index.html?ref=$MERGE_SHA")
+          site_source=$(jq -r '.content' <<<"$site_json" | base64 --decode)
+          version=$(release_version "$site_source")
+          [ -n "$version" ] || { echo "Could not extract release version from merged index.html"; exit 1; }
+
+          for attempt in {1..30}; do
+            page=$(curl --fail --silent --show-error --location --max-time 20 \
+              https://prufa.kringlan.is 2>/dev/null || true)
+            if [ -n "$page" ] && release_page_matches "$page" "$version" "$MERGE_SHA"; then
+              printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+              echo "Live release verified: $version at $MERGE_SHA"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "Live site did not show $version, $MERGE_SHA, and the 2027 announcement"
+          exit 1
+      - name: Report release status
+        if: always() && steps.gates.outputs.eligible != 'skip'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.gates.outputs.pr_number }}
+          ISSUE_NUMBER: ${{ steps.gates.outputs.issue_number }}
+          ISSUE_URL: ${{ steps.gates.outputs.issue_url }}
+          GATE_REASON: ${{ steps.gates.outputs.reason }}
+          ELIGIBLE: ${{ steps.gates.outputs.eligible }}
+          MERGED: ${{ steps.merge.outputs.merged }}
+          MERGE_SHA: ${{ steps.merge.outputs.merge_sha }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          REOPEN_OUTCOME: ${{ steps.reopen.outcome }}
+          PAGES_OUTCOME: ${{ steps.pages.outcome }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=BLOCKED
+          reason=${GATE_REASON:-"A release workflow step failed"}
+          if [ "$ELIGIBLE" = true ] && [ "$MERGED" = true ]; then
+            if [ "$REOPEN_OUTCOME" != success ]; then
+              reason="Issue could not be confirmed open after merge"
+            elif [ "$PAGES_OUTCOME" != success ]; then
+              reason="GitHub Pages build request failed"
+            elif [ "$VERIFY_OUTCOME" != success ]; then
+              reason="Live Pages verification failed"
+            else
+              status=DONE
+              reason="Release verified at commit $MERGE_SHA"
+            fi
+          fi
+          message="**$status** — $reason"
+          if [ -n "$ISSUE_NUMBER" ] && [ -n "$ISSUE_URL" ]; then
+            message="$message"$'\n\n'"[Issue #$ISSUE_NUMBER]($ISSUE_URL)"
+            gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$message"
+          fi
+          if [ -n "$PR_NUMBER" ]; then
+            gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$message"
+          fi
+          echo "$message"
+          [ "$status" = DONE ]

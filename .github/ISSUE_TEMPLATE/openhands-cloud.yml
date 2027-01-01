@@ -3,18 +3,20 @@ description: Afmörkuð vinna á prufusíðunni með skýja-PR og GitHub Actions
 title: "OpenHands: <verk>"
 labels:
   - enhancement
-  - oh-ready
+  - ready
+  - execution:openhands-cloud
 body:
   - type: markdown
     attributes:
       value: |
-        Þetta form býr til sjálfvirka OpenHands Cloud inntökuna. Vinnandi umsjónarmaður
+        Þetta form velur skýjaleiðina. OpenHands Cloud eða GitHub Copilot cloud agent
+        forritar aðeins þegar verkefnið tilgreinir hver tekur við því. Umsjónarmaður
         les `README.md`, `AGENTS.md` og `docs/cloud-test-system.md` áður en vinnan hefst.
   - type: input
     id: goal
     attributes:
       label: Markmið
-      description: Ein nákvæm útgáfa sem OpenHands á að framkvæma.
+      description: Ein nákvæm útgáfa fyrir skýjaagent.
       placeholder: Bæta við…
     validations:
       required: true
@@ -39,9 +41,9 @@ body:
     attributes:
       label: Skylduhlið
       options:
-        - label: Vinna aðeins í OpenHands Cloud, GitHub Copilot Cloud eða GitHub Actions.
+        - label: Vinna aðeins á skýjaleiðinni með þeim forritara sem verkefnið tilgreinir.
           required: true
-        - label: Ekki sameina PR, loka Issue, breyta DNS eða gefa út án samþykkis Eyjólfs.
+        - label: Ekki fara fram hjá release gate, breyta DNS eða loka Issue handvirkt.
           required: true
         - label: GitHub Actions skal sanna lokaútkomuna; ekkert óstaðfest próf má fullyrða.
           required: true

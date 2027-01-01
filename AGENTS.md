@@ -1,35 +1,25 @@
 # AGENTS
 
 ## Tilgangur
+Einangruð prufusíða `prufa.kringlan.is` í `kringlan-eyjolfur/prufa`, hýst á GitHub Pages. GitHub hýsir kóða, Issues, PR og CI, en er ekki sjálfkrafa hýsing OpenHands.
 
-Þetta repository er einangruð prufusíða OpenHands Cloud fyrir `prufa.kringlan.is`.
-Hún er ekki hluti af forms, Ticket, Azure, Cloudflare eða framleiðslu Forms.
+## Skylduregla: KEYRSLULEIÐ
+**Lesið `docs/execution-routing.md` fyrst.** Öll ný GitHub Issues, prompts og afhendingar til Claude, ChatGPT, Copilot eða OpenHands skulu skýrt tilgreina nákvæmlega eina keyrsluleið:
+- `execution:local-windows`: OpenHands keyrir á Windows-vinnutölvu Eyjólfs. Local worker verður að vera virkur og staðfestur.
+- `execution:openhands-cloud`: OpenHands Cloud keyrir í skýi og er tengt GitHub; það er ekki GitHub Pages eða GitHub Actions sjálft.
 
-## Obligatorískar reglur
+Skrifið hvar viðkomandi agent keyrir, hver forritar, hvernig GitHub Issue berst worker og hvernig móttaka og PR eru staðfest. GitHub Copilot cloud agent má forrita þegar verkefnið tilgreinir þá leið samkvæmt ákvörðun eiganda; annars forrita OpenHands á tilgreindri leið. Ef leið vantar eða merki stangast á, skilið `BLOCKED` og ekki giska. Issue þarf `ready` og nákvæmlega eitt `execution:`-merki; `oh-ready` eitt og sér ræsir ekki staðfestan worker. Ekki skipta yfir í greidda eða aðra leið án samþykkis.
 
-1. Lestu opin Issues, PR, `README.md`, `docs/cloud-test-system.md` og `docs/auto-release.md` áður en vinna hefst.
-2. Vinna áfram í opinni grein/PR ef sama verk er þegar í vinnslu; stofna ekki tvítekinn PR.
-3. Vinna aðeins í skýinu (OpenHands Cloud, GitHub Copilot Cloud eða GitHub Actions).
-4. Breyta ekki DNS eða `CNAME`; hýsingin er `kringlan-eyjolfur/prufa` á GitHub Pages.
-5. Engin leyndarmál, token, ytri API-köll, greidd AI-þjónusta eða ný þjónusta/gjöld.
-6. Keyra prófin í `.github/workflows/prufa-ci.yml` í GitHub Actions. Ekki fullyrða að próf standist án grænnar run-URL.
-7. Í þessari prufusíðu má útgáfa fara sjálfkrafa eftir hliðið í `auto-release.yml`. Ekki beita auto-release á Forms eða önnur repos.
-8. Eftir umbeðin breytingu skal útgáfunúmer, source commit og „Nú er komið árið 2027“ halda áfram að sjást.
+## Vinnureglur
+1. Lesið opin Issues, PR, README, `docs/execution-routing.md`, `docs/cloud-test-system.md` og `docs/auto-release.md` áður en vinna hefst.
+2. Haldið áfram á fyrirliggjandi grein/PR fyrir sama verk; forðist tvíverknað.
+3. Claude/ChatGPT: hönnun, greining og yfirferð. OpenHands á tilgreindri leið eða Copilot cloud agent þegar eigandi hefur valið það: forritun, prófanir, skjölun og PR. Copilot eitt lokar Issues.
+4. Breytið ekki DNS eða `CNAME`; hýsing prufusíðunnar er GitHub Pages.
+5. Engin leynigögn, token, óheimiluð ytri API-köll, greidd AI-þjónusta eða ný þjónusta/gjöld.
+6. Keyrið `.github/workflows/prufa-ci.yml` í GitHub Actions. Engar fullyrðingar um græn próf án run-URL. Ekki prófa Firefox.
+7. Sameining/útgáfa fylgir gildandi samþykktu release-gate; PR með breytingum á `.github/` eða `AGENTS.md` má aldrei sameinast sjálfvirkt. Sannreynið Pages og lifandi útgáfu, haldið rollback.
+8. Útgáfunúmer, source commit og „Nú er komið árið 2027“ skulu sjást eftir viðeigandi breytingar.
+9. PR vísar helst í `Issue #N`; útgáfuhliðið þekkir einnig `Closes/Fixes/Resolves #N` og opnar Issue aftur ef sjálfvirk sameining lokar því.
 
 ## Sönnunarkröfur
-
-PR skal sýna:
-
-- commit SHA og útgáfu í síðunni;
-- GitHub Actions run með 320 og 1440 px;
-- no external network requests;
-- músar- og lyklaborðspróf, fókus, responsive overflow, þema, klukku yfir miðnætti;
-- óbreytt `CNAME`;
-- `Closes #N`, `Fixes #N` eða `Resolves #N` fyrir opin Issue með `oh-ready`;
-- skýran útgáfu- eða blocker-stöðu, ekki óstaðfesta staðhæfingu.
-
-## Sjálfvirk lokaútgáfa
-
-`auto-release.yml` keyrir eftir grænan `Prufa CI`, sannreynir hliðið, squash-sameinar
-PR og lætur GitHub Pages deploya. Þetta kemur í stað handvirkrar merge-aðgerðar
-fyrir afmarkaða prufuútgáfu. `blocked` label eða brotið gate stöðvar hana.
+PR skal sýna: valda keyrsluleið og sannanlega móttöku, commit SHA og útgáfu, GitHub Actions run með 320/1440 px, engar óheimilaðar netbeiðnir, mús/lyklaborð/fókus, þema, klukku yfir miðnætti, óbreytt `CNAME` og skýra DONE/PARTIAL/BLOCKED stöðu.
