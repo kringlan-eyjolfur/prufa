@@ -38,7 +38,6 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          EVENT_NAME: ${{ github.event_name }}
           EVENT_ISSUE: ${{ github.event.issue.number }}
           INPUT_ISSUE: ${{ inputs.issue_number }}
         run: |
@@ -115,7 +114,7 @@ jobs:
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**OpenHands móttekið.** Keyrsla: $run_url
 
-          `execution:openhands-cloud` var staðfest, aðeins leyfilegt prufusvið verður breytt og kostnaðarmörk gilda."
+          \`execution:openhands-cloud\` var staðfest, aðeins leyfilegt prufusvið verður breytt og kostnaðarmörk gilda."
 
       - uses: actions/checkout@v4
         with:
@@ -132,25 +131,36 @@ jobs:
             openhands-sdk==1.73.1 \
             openhands-tools==1.73.1
 
-      - name: Load issue and verify OpenHands configuration
+      - name: Load issue and select execution agent
+        id: config
         env:
           GH_TOKEN: ${{ github.token }}
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "${LLM_API_KEY:-}" ]; then
-            echo "LLM_API_KEY is not configured" >&2
-            exit 1
-          fi
-          if [ -z "$OPENHANDS_LLM_MODEL" ]; then
-            echo "OPENHANDS_LLM_MODEL is not configured" >&2
-            exit 1
-          fi
           gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
             --json number,title,state,author,labels,body > /tmp/openhands-issue.json
 
+          missing=""
+          [ -n "${LLM_API_KEY:-}" ] || missing="LLM_API_KEY"
+          if [ -z "$OPENHANDS_LLM_MODEL" ]; then
+            missing="${missing:+$missing, }OPENHANDS_LLM_MODEL"
+          fi
+          if [ -n "$missing" ]; then
+            run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            gh issue edit "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
+              --add-assignee '@copilot'
+            gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**PARTIAL — OpenHands tók við, Copilot klárar útfærslu.**
+
+          Vantar $(printf '%s' "$missing") fyrir OpenHands líkanakallið, svo sameinaða sjálfvirka flæðið úthlutar verkefninu á Copilot `@copilot` án nýs lykils eða þjónustu. Keyrsla: $run_url"
+            echo 'handoff=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo 'handoff=false' >> "$GITHUB_OUTPUT"
+
       - name: Run OpenHands
         id: agent
+        if: steps.config.outputs.handoff != 'true'
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
         run: |
@@ -158,6 +168,7 @@ jobs:
           python scripts/openhands_issue_runner.py /tmp/openhands-issue.json
 
       - name: Verify allowed diff and repository checks
+        if: steps.config.outputs.handoff != 'true'
         run: |
           set -euo pipefail
           git diff --check
@@ -165,6 +176,7 @@ jobs:
 
       - name: Create OpenHands pull request
         id: pr
+        if: steps.config.outputs.handoff != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -226,10 +238,10 @@ jobs:
             detail="OpenHands PR was created, but final reporting failed: $PR_URL"
           else
             status=BLOCKED
-            detail="OpenHands did not create a pull request. Verify LLM_API_KEY, OPENHANDS_LLM_MODEL, model endpoint, limits and the run log."
+            detail="OpenHands did not create a pull request and automatic Copilot handoff failed. Verify repository Copilot assignment permissions and the run log."
           fi
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**$status — $detail**
 
           Keyrsla: $run_url
-          
+
           Engin sameining, Issue-lokun eða framleiðsluútgáfa var framkvæmd."
