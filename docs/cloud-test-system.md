@@ -88,13 +88,14 @@ verkefnið er þróun stöðvuð og PR merkt `BLOCKED` þar til Eyjólfur samþy
 
 Prófið staðfestir:
 
-- `v0.2.0` og `Nú er komið árið 2027`;
+- `v0.25`, „Útgáfupróf 0.25“ og `Nú er komið árið 2027`;
 - klukku og dagsetningu `Atlantic/Reykjavik`;
 - miðnætti þegar dagur skipti;
 - þema með mús/lyklaborði;
-- raunverulegt pass/fail próf;
+- PASS/FAIL og keyrslutíma útgáfuprófsins, þar á meðal villur í klukku og þema;
 - focus-visible;
-- ekkert horizontal overflow við 320 px;
+- ekkert horizontal overflow við 320/1440 px;
+- reduced motion;
 - engar page errors eða network requests.
 
 ## Útgáfuhlið

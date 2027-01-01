@@ -16,8 +16,8 @@ Hún er ekki staging fyrir Forms, Ticket, Azure eða Cloudflare.
 - Custom domain: `prufa.kringlan.is`
 - `CNAME`: verður alltaf `prufa.kringlan.is`
 - Hýsing: GitHub Pages
-- Útgáfa undir yfirferð: `v0.2.0`
-- Númer sýnilegt í síðu: `v0.2.0`
+- Útgáfa undir yfirferð: `v0.25`
+- Númer sýnilegt í síðu: `v0.25`
 - Source commit: birtur í síðunni út frá Pages build revision
 - Lokapróf: `Nú er komið árið 2027`
 
@@ -28,7 +28,7 @@ myndasafns, leturhýsingar, backend eða framleiðslulausnar.
 
 - Lifandi klukka og íslensk dagsetning í `Atlantic/Reykjavik`.
 - Aðgengileg stjórntæki, lyklaborðsfókus og ljós/dökk þema.
-- Raunverulegt próf á sýndum tíma og dagsetningu.
+- Gagnvirkt „Útgáfupróf 0.25“ sannreynir klukku, dagsetningu og þema og sýnir PASS/FAIL ásamt keyrslutíma.
 - Responsive stjórnborð fyrir 320 px og skjáborð.
 - Sýnir „Nú er komið árið 2027“, útgáfu og source commit.
 
@@ -49,8 +49,8 @@ vinnureglur eru í [`AGENTS.md`](AGENTS.md).
 
 `.github/workflows/prufa-ci.yml` notar Node.js 26 og Playwright með Microsoft
 Edge. Prófið hindrar ytri netbeiðnir og staðfestir klukku yfir miðnætti, þemu
-með mús og lyklaborði, bilanaskráningu, focus, overflow, reduced motion,
-útgáfunúmer, source commit og 2027-texta.
+með mús og lyklaborði, PASS/FAIL og tíma útgáfuprófsins, villutilvik, focus,
+overflow við 320/1440 px, reduced motion, útgáfunúmer, source commit og 2027-texta.
 
 Skýprófið notar GitHub Actions. Það notar hvorki staðbundið Ollama, greidd
 AI-API, Azure, Cloudflare né annað backend.
@@ -60,6 +60,6 @@ AI-API, Azure, Cloudflare né annað backend.
 1. Yfirfara PR og græna GitHub Actions run.
 2. Samþykkja PR handvirkt.
 3. Sameina í `main` aðeins eftir útgáfusamþykki.
-4. Staðfesta Pages build, HTTPS, `v0.2.0` og „Nú er komið árið 2027“ á léninu.
+4. Staðfesta Pages build, HTTPS, `v0.25` og „Nú er komið árið 2027“ á léninu.
 5. Við bilun opna rollback PR sem endurheimtir síðustu sannreyndu grænu útgáfu.
 6. Breyta aldrei DNS eða `CNAME` sem hluta af rollback.
