@@ -16,6 +16,11 @@ eða öryggisvörn hafnar breytingunum, er verkefninu sjálfkrafa úthlutað á 
 Copilot `@copilot`, sem heldur áfram útfærslu á sömu Issue. Þetta er áætluð
 varaleið, ekki BLOCKED villutilvik.
 
+PR sem OpenHands opnar er myndaður með repository `GITHUB_TOKEN`. Slíkt PR ræsir
+ekki sjálfkrafa `pull_request` workflow, svo runnerinn ræsir `Prufa CI` skýrt með
+`workflow_dispatch` á réttu greininni og sama `HEAD_SHA`. CI completion ræsir
+gildandi sjálfvirka release-gate.
+
 ## Nauðsynlegar stillingar fyrir OpenHands
 
 Repository secret:
@@ -49,6 +54,10 @@ OpenHands hefur aðeins heimild til að breyta `index.html`, `browser.cjs`,
 `AGENTS.md`, `CNAME`, lockfiles og umbreytingar á þjónustum stöðvast. Kóði er ekki
 geymdur, púslaður eða útgefinn af runner; hann býr aðeins til eina `openhands/*`
 grein og PR.
+
+OpenHands task-stig hefur sitt eigið 17 mínútna timeout og diff-vörn 2 mínútna
+timeout innan 25 mínútna jobs. Þannig hafa villu- og timeout-tilfell tíma til að
+úthluta verkefninu á Copilot áður en jobið er hætt.
 
 ## Endurræsing og idempotency
 
