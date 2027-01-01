@@ -27,11 +27,14 @@ sjálfvirkt yfir í greitt API. Þá er Issue merkt `BLOCKED`.
 3. Veldu `kringlan-eyjolfur/prufa` sem repository scope.
 4. Staðfestu að OpenHands hafi Issue, PR, Contents, Actions og Workflow aðgang,
    en ekki organization-wide admin eða secrets access.
-5. Stofnaðu automation/trigger í OpenHands Cloud fyrir Issue label `oh-ready`.
+5. Ef OpenHands Cloud tekur við Issue skal nota `ready` ásamt nákvæmlega einu
+   `execution:`-merki; `oh-ready` er ekki release-trigger.
 6. Veldu að OpenHands skuli vinna á nýrri grein og opna einn PR, ekki push-a á
    `main` eða merge-a.
 7. Settu kostnaðarlás/kvóta í 0 gjöld: enginn paid API key, enginn cloud addon.
-8. Prófaðu með einu Issue úr `.github/ISSUE_TEMPLATE/openhands-cloud.yml`.
+8. GitHub Copilot cloud agent má forrita þegar eigandi velur það sérstaklega í
+   Issue; sjálfvirkni má ekki skipta yfir í annað keyrsluumhverfi.
+9. Prófaðu með einu Issue úr `.github/ISSUE_TEMPLATE/openhands-cloud.yml`.
 
 Við inntakspróf þarf OpenHands að skrifa "móttekið" saman með Issue/PR tengli.
 Ef það gerist ekki er sjálfvirkni ekki sönnuð.
@@ -49,7 +52,8 @@ Eftir þá samþykkt:
 - Pages deployar sjálfkrafa eftir samþykkt merge í `main`;
 - ekkert þarf að keyra staðbundið;
 - OpenHands Cloud sér sjálfkrafa um afmarkaða Issue-inntakið;
-- útgáfu-samþykki stendur áfram sem loka gate.
+- sjálfvirka release gate-ið sameinar aðeins PR sem standast öll skilyrði og
+  sannreynir svo Pages; eigandi sameinar breytingar á workflowum og `AGENTS.md`.
 
 ## GitHub Pages útgáfa
 
@@ -63,5 +67,6 @@ bara svo þegar run er `success` og `https://prufa.kringlan.is` sýnir rétt
 - Ekki reyna að keyra OpenHands með leyfðum GitHub token í kóða.
 - Ekki stofna API key í repository/Actions secret án sérstaks samþykkis.
 - Ekki nota `gh workflow run` til að sniða sig framhjá fyrsta samþykki.
-- Ekki auto-merge, auto-close Issue eða auto-change DNS.
+- Release workflow sameinar aðeins eftir gate; það opnar Issue aftur ef merge
+  lokar því. Það breytir aldrei DNS.
 - Ekki fullyrða free-tier ef OpenHands kvóti/key er ekki sannreyndur í Cloud UI.
