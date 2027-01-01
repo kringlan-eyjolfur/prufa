@@ -2,121 +2,53 @@
 
 ## Eigandi og afmörkun
 
-Eigandi og útgáfuapprover: Eyjólfur Árnason. Hýsingaraðili: GitHub Pages.
-Repository: `kringlan-eyjolfur/prufa`. Þetta er sérstaklega skýja-testkerfi fyrir
-OpenHands, ekki kerfishluti Forms eða Ticket.
+Eigandi: Eyjólfur Árnason. Hýsing: GitHub Pages. Repository:
+`kringlan-eyjolfur/prufa`. Þetta er skydda prufusíða fyrir OpenHands, ekki Forms,
+Ticket eða production kerfi.
 
-Kerfið sannreynir heilt verkferli:
+Verkferli: GitHub Issue → OpenHands Cloud → eigin grein → PR → GitHub Actions CI →
+`Automatic release` → `main` → GitHub Pages → `Verify Pages release`.
 
-GitHub Issue → OpenHands Cloud → eigin grein → PR → GitHub Actions CI →
-mannlegt samþykki → `main` → GitHub Pages → `prufa.kringlan.is`.
+## Innviðir og gagnastraumur
 
-## Innviðir
+- Pages source: `main`, repository root; custom domain `prufa.kringlan.is`.
+- `CNAME` má ekki breytast.
+- Síðan notar aðeins `Date`/`Intl`; engin notendagögn eru send eða vistuð.
+- CI setur statíska HTML í Edge og hindrar öll netverk.
+- Pages þjónar sömu skrár.
 
-| Hluti | Gildi | Stjórn/stadfesting |
-|---|---|---|
-| Source | `kringlan-eyjolfur/prufa` | GitHub |
-| Default branch | `main` | GitHub |
-| Hýsing | GitHub Pages | Pages settings |
-| Pages source | `main`, repository root | Pages settings |
-| Custom domain | `prufa.kringlan.is` | `CNAME` í root |
-| Pages URL | `kringlan-eyjolfur.github.io/prufa` eða Pages custom domain | GitHub Pages |
-| Tími | `Atlantic/Reykjavik` | `Intl.DateTimeFormat` |
-| App | staðbundið HTML/CSS/JS | `index.html` |
-| CI | GitHub Actions | `.github/workflows/prufa-ci.yml` |
-| Vafri | Microsoft Edge | Playwright |
-| Breiddir | 320 px og 1440 px | `browser.cjs` |
+## Heimildir og kostnaður
 
-## Gagnaflæði
+OpenHands GitHub App þarf takmarkaða Issue, PR, Contents, Actions og Workflow
+scope fyrir þetta eina repo. Engin organization-wide admin, secrets, DNS eða Pages
+settings heimild. Token/keys eru aldrei í kóða. Greiddur LLM key og ný þjónusta eru
+bönnuð án sérstakrar samþykktar.
 
-1. Síðan notar aðeins vafrann og `Date`/`Intl`; enginn backend tekur við gögnum.
-2. Engin notendagögn eru send, vistuð eða lögð í cookie/localStorage.
-3. CI notar statíska `index.html` með `page.setContent` og hindrar öll netverk.
-4. GitHub Pages þjónustar sömu statísku skrár við útgáfu.
-
-## OpenHands Cloud
-
-Issue má innihalda eina afmarkaða kröfu. OpenHands Cloud vinnur í sérstakri grein
-og skráir niðurstöðu í PR. GitHub Copilot Cloud má fylgja sömu reglunni en má ekki
-opna tvítekinn PR. OpenHands Cloud hefur ekki heimild til að sameina, loka Issue,
-breyta Pages/DNS eða gefa út.
-
-Skyldir sönnunargögn:
-
-- Issue og PR tengd;
-- head commit SHA;
-- GitHub Actions URL og niðurstaða;
-- próf við 320/1440 px;
-- útgáfunúmer og 2027-texti;
-- staða Pages og HTTPS eftir sameiningu;
-- skýrt blocker ef raunheimild eða samþykki vantar.
-
-## Öryggi og heimildir
-
-- Engin leyndarmál í repository, issues, logs eða PR.
-- Engir ytri API-köll frá síðunni.
-- Engin óhæf `innerHTML` keyrslan; síða setur texta með `textContent`.
-- `CNAME` er áfram `prufa.kringlan.is` og má ekki breyta í virkni-PR.
-- OpenHands má lesa og skrifa source á feature branch samkvæmt GitHub App scope.
-- OpenHands/Actions fær ekki heimild til að breyta DNS eða samstæðu GitHub Pages.
-
-## Kostnaðar- og þjónustulás
-
-Kerfið á að bæta engu gjaldi við:
-
-- GitHub Pages eru núverandi hýsing;
-- GitHub Actions er núverandi CI;
-- ekkert Azure, Cloudflare, backend, database, leyndarmálatól eða greitt API;
-- engin staðbundin Ollama/WSL2 keyrsla;
-- engin ný third-party AI þjónusta.
-
-Ef óvænt krafa bætir gjaldi, þjónustu, DNS-breytingu eða önnur leyndarmál við
-verkefnið er þróun stöðvuð og PR merkt `BLOCKED` þar til Eyjólfur samþykkir.
-
-## CI
-
-`.github/workflows/prufa-ci.yml` keyrir:
-
-1. checkout;
-2. Node.js 26;
-3. `playwright-core@1.66.1`;
-4. Microsoft Edge í GitHub runner;
-5. `node browser.cjs index.html`.
-
-Prófið staðfestir:
-
-- `v0.2.0` og `Nú er komið árið 2027`;
-- klukku og dagsetningu `Atlantic/Reykjavik`;
-- miðnætti þegar dagur skipti;
-- þema með mús/lyklaborði;
-- raunverulegt pass/fail próf;
-- focus-visible;
-- ekkert horizontal overflow við 320 px;
-- engar page errors eða network requests.
+GitHub Pages, standard Actions og OpenHands Cloud single-user þjónusta eru ætlaðar
+sem ókeypis fyrir þetta tiltekna public repo. Ef kvóti/key er ekki sannreyndur
+ókeypis stoppar útgáfan sem `BLOCKED`.
 
 ## Útgáfuhlið
 
-Útgáfa er ekki tilbúin nema öll skilyrði standist:
-
-- PR inniheldur aðeins afmarkaðan v0.2.0 umfang;
-- `Prufa CI` er grænt;
-- yfirferð hefur engin óleyst öryggis-, heimildar- eða gagnatap-atriði;
-- Eyjólfur samþykkir sameiningu og útgáfu;
-- eftir sameiningu er Pages build grænn;
-- `https://prufa.kringlan.is` sýnir `v0.2.0` og 2027-textann;
-- HTTPS/CNAME eru enn óbreytt.
+1. Issue er opin og `oh-ready`.
+2. PR notar `openhands/*` eða `copilot/*`, er ekki draft og vísar `Issue #N`.
+3. Head SHA samsvarar grænu `Prufa CI` run.
+4. PR er mergeable, ekki `blocked`, CNAME óbreytt og diff innan allow-list.
+5. `Automatic release` squash-sameinar og Issue helst opin.
+6. GitHub Pages build verður grænt.
+7. `Verify Pages release` sannreynir HTTPS, version, build SHA og 2027-texta.
 
 ## Rollback
 
-1. Staðfesta síðasta græna `main` commit og Pages run.
-2. Endurbyggja sömu commit með venjulegum rollback PR, ekki force push.
-3. Bíða græns Pages build.
-4. Staðfesta vef og HTTPS.
-5. Skrá villu, root cause og notaðan rollback SHA í Issue/PR.
-6. Ekki breyta DNS eða CNAME.
+Rollback er ný PR sem endurheimtir síðustu sannreyndu útgáfu og fer í gegnum sama
+CI/release ferli. Engin force push, Issue-lokun eða DNS/CNAME-breyting.
 
-## Núverandi hindranir og sönnun
+## Sönnunargögn
 
-Fram að release-gate eru technical blockers aðeins það sem grænn CI eða Pages
-sannprófun leiðir í ljós. GitHub `action_required` þýðir að workflow-keyrslan bíður
-fyrstu skýjaskilyrðisins á eiganda samþykki; hún er ekki proof of passed tests.
+- Issue og PR hlekkur;
+- head commit;
+- `Prufa CI` URL;
+- `Automatic release` URL;
+- Pages build URL;
+- `Verify Pages release` URL;
+- útgáfunúmer, build commit og 2027-texti af opinberu léni.

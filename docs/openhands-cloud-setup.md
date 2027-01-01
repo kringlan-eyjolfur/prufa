@@ -1,67 +1,52 @@
 # OpenHands Cloud — sjálfvirk og gjaldfrjáls uppsetning
 
-## Hvaða hlutum er hægt að gera sjálfvirkt
+## Hvaða hlutum er sjálfvirkt
 
-Eftir eina handvirka eigandastillingu ræður OpenHands Cloud við GitHub Issue og
-opnar PR á sérstakri grein. GitHub Actions keyrir CI á PR og GitHub Pages
-gefur út sjálfkrafa eftir samþykkt merge í `main`.
+OpenHands Cloud tekur `oh-ready` Issue, vinnur á sérstakri grein og opnar PR með
+`Issue #N`. `Prufa CI` keyrir, `Automatic release` squash-sameinar þegar hard gates
+standast og GitHub Pages gefur út. `Verify Pages release` staðfestir lén, útgáfu,
+build commit og 2027-texta.
 
-## Hvaða hlutar eru ókeypis
+## Ókeypis mörk
 
-- Opinbert `kringlan-eyjolfur/prufa` repository: enginn hosting-kostnaður.
-- GitHub Pages: innifalið fyrir opinbera repo.
-- GitHub Actions með GitHub-hosted runner: ókeypis fyrir opinbera repo.
-- OpenHands Cloud einnota cloud-plan: Cloud þjónustan sjálf er skráð sem free.
-- Líkana-/lykill-notkun: ekki bundin til kerfinu hér; enginn greiddur LLM key má
-  tengjast nema Eyjólfur samþykkir hann sérstaklega.
-
-Ef ókeypis Cloud-kvóti eða líkanalími er ekki til staðar má keyrslan ekki skipta
-sjálfvirkt yfir í greitt API. Þá er Issue merkt `BLOCKED`.
+- Opnari repo + GitHub Pages + standard GitHub-hosted Actions: ókeypis.
+- OpenHands Cloud single-user cloud þjónustan sjálf er skráð free.
+- Enginn greiddur LLM key, addon eða önnur þjónusta má tengjast án sérstakrar
+  samþykktar. Ef free kvóti/key er ekki til staðar verður atburður `BLOCKED`.
 
 ## Stilla einu sinni af eiganda
 
-Þessi uppsetning er viljandi ekki geymd sem token í repositoryinu:
+1. Skráðu þig inn í OpenHands Cloud með GitHub.
+2. Settings → Integrations → GitHub.
+3. Veldu aðeins `kringlan-eyjolfur/prufa`.
+4. Staðfestu Issue, PR, Contents, Actions og Workflow scope; ekki secrets eða
+   organization-wide admin.
+5. Stofnaðu automation trigger fyrir Issue label `oh-ready`.
+6. OpenHands opnar PR á `openhands/*` grein með `Issue #N`; enginn push á main.
+7. Settu kostnaðarlás/kvóta í 0 gjöld: enginn paid key eða cloud addon.
+8. Samþykktu fyrsta nýja workflow-run með **Approve and run workflows** í GitHub.
 
-1. Skráðu þig inn í OpenHands Cloud með GitHub aðgangnum.
-2. Opnaðu Settings → Integrations → GitHub.
-3. Veldu `kringlan-eyjolfur/prufa` sem repository scope.
-4. Staðfestu að OpenHands hafi Issue, PR, Contents, Actions og Workflow aðgang,
-   en ekki organization-wide admin eða secrets access.
-5. Stofnaðu automation/trigger í OpenHands Cloud fyrir Issue label `oh-ready`.
-6. Veldu að OpenHands skuli vinna á nýrri grein og opna einn PR, ekki push-a á
-   `main` eða merge-a.
-7. Settu kostnaðarlás/kvóta í 0 gjöld: enginn paid API key, enginn cloud addon.
-8. Prófaðu með einu Issue úr `.github/ISSUE_TEMPLATE/openhands-cloud.yml`.
+OpenHands Cloud er ekki fullsannað fyrr en `oh-ready` Issue skapar PR sjálfkrafa
+og PR/CI/deploy eru rekjanleg í GitHub.
 
-Við inntakspróf þarf OpenHands að skrifa "móttekið" saman með Issue/PR tengli.
-Ef það gerist ekki er sjálfvirkni ekki sönnuð.
+## Útgáfu- og Issue-regla
 
-## GitHub Actions samþykki
+- `Issue #N` vísar í Issue án þess að loka því.
+- `Automatic release` krefst opins `oh-ready` Issue og græns CI.
+- Auto-merge gildir aðeins um þessa prufusíðu.
+- Issue helst opið sem release-historía.
+- `blocked` label, CNAME-breyting, óleyfileg skrá eða misræmi SHA stöðvar útgáfu.
 
-Nýr workflow getur beðið eiganda um fyrsta samþykki áður en fyrsta job keyrir.
-Þetta verndarskref er ekki hægt að leyfa frá pull-request kóða eða repository
-secret. Eigandi þarf einu sinni að velja **Approve and run workflows** á
-Actions-runni.
+## Eftir bootstrap
 
-Eftir þá samþykkt:
-
-- hvert Issue/PR verður CI-sannað sjálfkrafa;
-- Pages deployar sjálfkrafa eftir samþykkt merge í `main`;
-- ekkert þarf að keyra staðbundið;
-- OpenHands Cloud sér sjálfkrafa um afmarkaða Issue-inntakið;
-- útgáfu-samþykki stendur áfram sem loka gate.
-
-## GitHub Pages útgáfa
-
-Pages er þegar stillt á `main` og root í GitHub repo. CNAME er óbreytt.
-Eftir merge á PR býr GitHub til nýja Pages deployment run. Samþykkt útgáfa telst
-bara svo þegar run er `success` og `https://prufa.kringlan.is` sýnir rétt
-útgáfunúmer og `Nú er komið árið 2027`.
+Eftir fyrsta samþykkta CI run og bootstrap-PR er ekkert handvirkt merge. Hvert
+næsta OpenHands/Copilot PR fer sjálfkrafa í gegnum CI, merge, Pages build og
+public read-back. DNS/CNAME er óbreytt.
 
 ## Mótframkvæmd
 
-- Ekki reyna að keyra OpenHands með leyfðum GitHub token í kóða.
-- Ekki stofna API key í repository/Actions secret án sérstaks samþykkis.
-- Ekki nota `gh workflow run` til að sniða sig framhjá fyrsta samþykki.
-- Ekki auto-merge, auto-close Issue eða auto-change DNS.
-- Ekki fullyrða free-tier ef OpenHands kvóti/key er ekki sannreyndur í Cloud UI.
+- Enginn token í kóða eða repository secrets.
+- Enginn greiddur API key án sérstakrar samþykktar.
+- Engin bypass á fyrsta workflow-gate.
+- Engin handvirk merge-aðgerð fyrir staðlaða prufuútgáfu eftir bootstrap.
+- Engin auto-release á öðrum repos.
