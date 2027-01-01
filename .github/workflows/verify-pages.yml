@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   verify:
@@ -39,3 +40,23 @@ jobs:
           done
           echo "Release verification failed for $version ($commit)"
           exit 1
+      - name: Keep source Issue open
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          message=$(git log -1 --format=%B "$HEAD_SHA")
+          pr=$(grep -Eo '\(#[0-9]+\)' <<<"$message" | grep -Eo '[0-9]+' | head -1 || true)
+          if [ -z "$pr" ]; then
+            echo "No merged PR number in commit message"
+            exit 0
+          fi
+          body=$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json body --jq '.body')
+          issue=$(grep -Eio '((fix(e[sd])?|close[sd]?|resolve[sd]?)|issue) #[0-9]+' <<<"$body" \
+            | grep -Eo '[0-9]+' | head -1 || true)
+          if [ -n "$issue" ]; then
+            gh issue reopen "$issue" --repo "$GITHUB_REPOSITORY" --comment \
+              "Útgáfan var staðfest á $SITE; Issue heldur áfram opið sem release-historía."
+          fi
