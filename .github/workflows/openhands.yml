@@ -1,0 +1,235 @@
+name: OpenHands Issue Runner
+
+on:
+  issues:
+    types: [opened, labeled]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Open issue to run once
+        required: true
+        type: number
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: openhands-${{ github.event.issue.number || inputs.issue_number || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: >-
+      github.actor == github.repository_owner &&
+      (github.event_name != 'issues' ||
+       github.event.label == null ||
+       github.event.label.name == 'ready' ||
+       github.event.label.name == 'execution:openhands-cloud')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      eligible: ${{ steps.check.outputs.eligible }}
+      issue_number: ${{ steps.check.outputs.issue_number }}
+      issue_title: ${{ steps.check.outputs.issue_title }}
+    steps:
+      - name: Verify issue and idempotency gates
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ISSUE: ${{ github.event.issue.number }}
+          INPUT_ISSUE: ${{ inputs.issue_number }}
+        run: |
+          set -euo pipefail
+
+          issue_number=${INPUT_ISSUE:-${EVENT_ISSUE:-}}
+          if [ -z "$issue_number" ]; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "No issue number was provided"
+            exit 0
+          fi
+
+          issue_json=$(gh issue view "$issue_number" --repo "$GITHUB_REPOSITORY" \
+            --json number,title,state,author,labels,body)
+          author=$(jq -r '.author.login' <<<"$issue_json")
+          state=$(jq -r '.state' <<<"$issue_json")
+          labels=$(jq -c '[.labels[].name]' <<<"$issue_json")
+
+          if [ "$state" != OPEN ] || [ "$author" != "$GITHUB_REPOSITORY_OWNER" ]; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "Issue must be open and authored by the repository owner"
+            exit 0
+          fi
+          if ! jq -e '
+            (index("ready") != null) and
+            (index("blocked") == null) and
+            ([.[] | select(startswith("execution:"))] == ["execution:openhands-cloud"])
+          ' <<<"$labels" >/dev/null; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "Issue lacks ready and exactly one valid OpenHands execution label"
+            exit 0
+          fi
+
+          existing_prs=$(gh pr list --repo "$GITHUB_REPOSITORY" --state all --limit 100 --json number,body \
+            | jq --argjson number "$issue_number" '
+                [.[] | select((.body // "") | test("Issue[[:space:]]+#" + ($number | tostring) + "([^0-9]|$)"; "i"))]
+              ')
+          if [ "$(jq 'length' <<<"$existing_prs")" -ne 0 ]; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "A pull request already references this issue"
+            exit 0
+          fi
+
+          body_bytes=$(jq -r '.body // ""' <<<"$issue_json" | wc -c)
+          if [ "$body_bytes" -gt 18000 ]; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "Issue body exceeds the 18 KB safety limit"
+            exit 0
+          fi
+
+          title=$(jq -r '.title' <<<"$issue_json" | tr '\r\n' '  ' | head -c 180)
+          printf 'eligible=true\nissue_number=%s\nissue_title=%s\n' \
+            "$issue_number" "$title" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: prepare
+    if: needs.prepare.outputs.eligible == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
+      ISSUE_TITLE: ${{ needs.prepare.outputs.issue_title }}
+      OPENHANDS_LLM_MODEL: ${{ vars.OPENHANDS_LLM_MODEL }}
+      OPENHANDS_LLM_BASE_URL: ${{ vars.OPENHANDS_LLM_BASE_URL }}
+      OPENHANDS_MAX_ITERATIONS: ${{ vars.OPENHANDS_MAX_ITERATIONS || 30 }}
+      OPENHANDS_MAX_BUDGET_USD: ${{ vars.OPENHANDS_MAX_BUDGET_USD || 0.50 }}
+      OPENHANDS_MAX_OUTPUT_TOKENS: ${{ vars.OPENHANDS_MAX_OUTPUT_TOKENS || 6000 }}
+    steps:
+      - name: Record accepted issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**OpenHands móttekið.** Keyrsla: $run_url
+
+          `execution:openhands-cloud` var staðfest, aðeins leyfilegt prufusvið verður breytt og kostnaðarmörk gilda."
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install pinned OpenHands SDK
+        run: |
+          python -m pip install --disable-pip-version-check \
+            openhands-sdk==1.73.1 \
+            openhands-tools==1.73.1
+
+      - name: Load issue and verify OpenHands configuration
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${LLM_API_KEY:-}" ]; then
+            echo "LLM_API_KEY is not configured" >&2
+            exit 1
+          fi
+          if [ -z "$OPENHANDS_LLM_MODEL" ]; then
+            echo "OPENHANDS_LLM_MODEL is not configured" >&2
+            exit 1
+          fi
+          gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --json number,title,state,author,labels,body > /tmp/openhands-issue.json
+
+      - name: Run OpenHands
+        id: agent
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: |
+          set -euo pipefail
+          python scripts/openhands_issue_runner.py /tmp/openhands-issue.json
+
+      - name: Verify allowed diff and repository checks
+        run: |
+          set -euo pipefail
+          git diff --check
+          python scripts/openhands_issue_runner.py --verify-diff
+
+      - name: Create OpenHands pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch="openhands/issue-$ISSUE_NUMBER"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "Branch $branch already exists; refusing to overwrite it" >&2
+            exit 1
+          fi
+
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          cost=$(cat /tmp/openhands-cost-usd)
+          git config user.name "openhands[bot]"
+          git config user.email "198982749+Copilot@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add --all
+          git commit -m "feat: implement OpenHands issue #$ISSUE_NUMBER"
+          gh auth setup-git
+          git push origin "$branch"
+
+          files=$(git diff --name-only main...HEAD | sed 's/^/- `/;s/$/`/')
+          cat > /tmp/openhands-pr-body.md <<EOF
+          Issue #$ISSUE_NUMBER
+
+          OpenHands implementation from [run $GITHUB_RUN_ID]($run_url).
+
+          - Model: `$OPENHANDS_LLM_MODEL`
+          - SDK: `openhands-sdk==1.73.1`
+          - Reported model cost: `\$$cost USD`
+          - Runtime limits: $OPENHANDS_MAX_ITERATIONS iterations, `\$$OPENHANDS_MAX_BUDGET_USD` USD
+
+          Changed files:
+          $files
+
+          OpenHands did not merge this pull request. CI and the automatic release gate decide the next step.
+          EOF
+
+          pr_url=$(gh pr create --repo "$GITHUB_REPOSITORY" \
+            --base main --head "$branch" \
+            --title "OpenHands: $ISSUE_TITLE" \
+            --body-file /tmp/openhands-pr-body.md)
+          printf 'url=%s\n' "$pr_url" >> "$GITHUB_OUTPUT"
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**PARTIAL — OpenHands opnaði PR.**
+
+          $pr_url
+
+          Kóði og CI eiga eftir að sannreyna útgáfuna; Issue helst opið. Lýst módelkostnaður: `\$$cost USD`. Keyrsla: $run_url"
+
+      - name: Report failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+        run: |
+          set -euo pipefail
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [ -n "${PR_URL:-}" ]; then
+            status=PARTIAL
+            detail="OpenHands PR was created, but final reporting failed: $PR_URL"
+          else
+            status=BLOCKED
+            detail="OpenHands did not create a pull request. Verify LLM_API_KEY, OPENHANDS_LLM_MODEL, model endpoint, limits and the run log."
+          fi
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**$status — $detail**
+
+          Keyrsla: $run_url
+          
+          Engin sameining, Issue-lokun eða framleiðsluútgáfa var framkvæmd."
