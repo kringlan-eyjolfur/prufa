@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   release:
-    if: github.event.workflow_run.conclusion == 'success'
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch != 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -49,9 +49,8 @@ jobs:
           fi
 
           body=$(jq -r '.body' <<<"$pr_json")
-          issue=$(grep -Eo '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' <<<"$body" \
-            | grep -Eo '[0-9]+' | head -1 || true)
-          if [ -z "$issue" ]; then echo "PR must reference one Issue"; exit 1; fi
+          issue=$(grep -Eio 'issue #[0-9]+' <<<"$body" | grep -Eo '[0-9]+' | head -1 || true)
+          if [ -z "$issue" ]; then echo "PR must reference one Issue as 'Issue #N'"; exit 1; fi
           issue_json=$(gh issue view "$issue" --repo "$GITHUB_REPOSITORY" --json state,labels)
           test "$(jq -r '.state' <<<"$issue_json")" = OPEN
           jq -e '.labels | any(.name == "oh-ready")' <<<"$issue_json" >/dev/null

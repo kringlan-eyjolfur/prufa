@@ -1,0 +1,41 @@
+name: Verify Pages release
+
+on:
+  workflow_run:
+    workflows: [pages build and deployment]
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Verify public release
+        env:
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          SITE: https://prufa.kringlan.is
+        run: |
+          set -euo pipefail
+          version=$(grep -Eo 'v[0-9]+\.[0-9]+\.[0-9]+' index.html | head -1)
+          commit=${HEAD_SHA:0:7}
+          test -n "$version"
+          for attempt in $(seq 1 12); do
+            if curl -fsS --connect-timeout 15 --max-time 30 "$SITE" > live.html \
+              && grep -F "$version" live.html \
+              && grep -F "commit $commit" live.html \
+              && grep -F 'Nú er komið árið 2027' live.html; then
+              echo "Verified $version ($commit) on $SITE"
+              exit 0
+            fi
+            echo "Attempt $attempt/12: release not visible yet; waiting 20 seconds"
+            sleep 20
+          done
+          echo "Release verification failed for $version ($commit)"
+          exit 1
