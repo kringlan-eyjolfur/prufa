@@ -114,7 +114,7 @@ jobs:
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**OpenHands móttekið.** Keyrsla: $run_url
 
-          [96m\`execution:openhands-cloud\`[0m var staðfest, aðeins leyfilegt prufusvið verður breytt og kostnaðarmörk gilda."
+          \`execution:openhands-cloud\` var staðfest, aðeins leyfilegt prufusvið verður breytt og kostnaðarmörk gilda."
 
       - uses: actions/checkout@v4
         with:
