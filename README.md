@@ -1,18 +1,40 @@
 # Kringlan – prufusíða
 
-Opnaðu index.html beint í vafra. Engin uppsetning þarf fyrir síðuna.
+Opinber GitHub Pages prufusíða fyrir `prufa.kringlan.is`.
 
-## Sjálfvirkt próf
+## Hýsing
 
-Með Node.js 26 og Microsoft Edge uppsett skaltu keyra í möppu verkefnisins
+- Repository: `kringlan-eyjolfur/prufa`
+- GitHub Pages branch: `main`
+- Custom domain: `prufa.kringlan.is` (`CNAME` í rót)
+- Útgáfa: `v0.2.0`
+- Staða: undir yfirferð í Pull Request; ekki birt fyrr en PR er samþykkt og sameinaður
 
-```
-npm install --no-save --ignore-scripts playwright-core@1.66.1
-node browser.cjs index.html
-```
+Síðan er sjálfstæð HTML/CSS/JavaScript síða án smíðaskrefs, ytra API-kalls,
+myndasafns, leturhýsingar eða framleiðslulausnar.
 
-Prófið hermir eftir 320 og 1440 punkta skjábreidd, tímabelti Tókýó og miðnætti á Íslandi. Það prófar mús, lyklaborð, þema, klukku, íslenska dagsetningu og viðbrögð við bilaðri klukku.
+## Virkni
 
-## Útgáfa eftir samþykki
+- Lifandi klukka og íslensk dagsetning í `Atlantic/Reykjavik`.
+- Aðgengileg stjórntæki, lyklaborðsfókus og ljós/dökk þema.
+- Raunverulegt próf á sýndum tíma og dagsetningu.
+- Responsive stjórnborð fyrir 320 px og skjáborð.
+- Sýnir „Nú er komið árið 2027“ og núverandi útgáfu.
 
-Yfirfara breytingar og samþykkja sérstaklega hýsingu, útgáfu og DNS. Setja aðeins index.html í rót sérstaks kyrrstæðs vefsvæðis án byggingarskrefs. Prófa á lokuðu svæði. Skrá fyrri DNS-gildi og útgáfu áður en prufa.kringlan.is er tengt samkvæmt leiðbeiningum hýsingaraðila. Staðfesta HTTPS og endurtaka prófin. Við bilun endurheimta fyrri útgáfu og DNS.
+## Prófanir í skýinu
+
+GitHub Actions keyrir `.github/workflows/prufa-ci.yml` með Microsoft Edge fyrir
+320 og 1440 px. Prófið notar Node.js og Playwright, hindrar ytri netbeiðnir og
+staðfestir klukku yfir miðnætti, þemu með mús og lyklaborði, bilanaskráningu,
+fókus, overflow og útgáfunúmer.
+
+Skýprófið er keyrt af PR; það notar ekki staðbundið Ollama, greidd AI-API eða
+Azure/Cloudflare.
+
+## Útgáfa
+
+1. Yfirfara breytingar og GitHub Actions niðurstöðu.
+2. Samþykkja PR handvirkt.
+3. Sameina í `main` aðeins eftir útgáfusamþykki.
+4. Staðfesta Pages build, HTTPS og sýnilegt `v0.2.0` á `prufa.kringlan.is`.
+5. Við bilun endurheimta síðustu grænu commit á `main` og laga CNAME ekki.

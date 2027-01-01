@@ -1,35 +1,69 @@
-const {chromium}=require('playwright-core'),assert=require('node:assert/strict');
-(async()=>{
- const b=await chromium.launch({channel:'msedge',headless:true,chromiumSandbox:true});
- try{
- for(const width of [320,1440]){
- const p=await b.newPage({viewport:{width,height:840},timezoneId:'Asia/Tokyo'});
- const errors=[];
- p.on('pageerror',e=>errors.push(e.message));
- await p.route('**/*',r=>{errors.push('network');return r.abort()});
- await p.clock.install({time:new Date('2026-05-09T23:59:57Z')});
- await p.setContent(require('fs').readFileSync(process.argv[2]||'index.html','utf8'));
- const txt=id=>p.locator('#'+id).innerText();
- assert.equal(await p.locator('h1').innerText(),'Kringlan – prufusíða');
- assert.match(await p.locator('body').innerText(),/v0\.1\.0/);
- assert.match(await txt('clock'),/^23:59:/);
- assert.match(await txt('date'),/9\. maí 2026/i);
- await p.clock.fastForward(4000);
- assert.match(await txt('clock'),/^00:00:/);
- assert.match(await txt('date'),/10\. maí 2026/i);
- const bg=()=>p.evaluate(()=>getComputedStyle(document.body).backgroundColor);
- const color=await bg();
- await p.click('#theme'); assert.notEqual(await bg(),color);
- await p.keyboard.press('Space'); assert.equal(await bg(),color);
- await p.click('#test');assert.match(await txt('result'),/stóðst/i);
- await p.evaluate(()=>{document.querySelector('#clock').textContent='bad';document.querySelector('#test').click()});
- assert.match(await txt('result'),/mistókst/i);
- await p.clock.fastForward(2000); await p.focus('#test');await p.keyboard.press('Enter');
- assert.match(await txt('result'),/stóðst/i);
- assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- assert.deepEqual(errors,[]);
- console.log(width,'PASS');await p.close()
- }
- }finally{await b.close()}
-})()
+const { chromium } = require('playwright-core');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
 
+(async () => {
+  const browser = await chromium.launch({ channel: 'msedge', headless: true, chromiumSandbox: true });
+  try {
+    for (const width of [320, 1440]) {
+      const page = await browser.newPage({
+        viewport: { width, height: 900 },
+        timezoneId: 'Asia/Tokyo'
+      });
+      const errors = [];
+      page.on('pageerror', error => errors.push(error.message));
+      await page.route('**/*', route => {
+        errors.push('network request detected');
+        return route.abort();
+      });
+      await page.clock.install({ time: new Date('2026-05-09T23:59:57Z') });
+      await page.setContent(fs.readFileSync(process.argv[2] || 'index.html', 'utf8'));
+
+      const text = id => page.locator(`#${id}`).innerText();
+      assert.equal(await page.locator('h1').innerText(), 'Kringlan – prufusíða');
+      assert.equal(await page.getByTestId('version').innerText(), 'v0.2.0');
+      assert.equal(await page.getByText('Nú er komið árið 2027').isVisible(), true);
+      assert.match(await text('clock'), /^23:59:/);
+      assert.match(await text('date'), /9\. maí 2026/i);
+
+      await page.clock.fastForward(4000);
+      assert.match(await text('clock'), /^00:00:/);
+      assert.match(await text('date'), /10\. maí 2026/i);
+
+      const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundImage);
+      const lightBackground = await background();
+      await page.click('#theme');
+      assert.equal(await page.locator('#theme').getAttribute('aria-pressed'), 'true');
+      assert.notEqual(await background(), lightBackground);
+      await page.locator('#theme').focus();
+      await page.keyboard.press('Space');
+      assert.equal(await background(), lightBackground);
+      assert.equal(await page.locator('#theme').getAttribute('aria-pressed'), 'false');
+
+      await page.click('#test');
+      assert.match(await text('result'), /stóðst/i);
+      await page.evaluate(() => {
+        document.querySelector('#clock').textContent = 'bad';
+        document.querySelector('#test').click();
+      });
+      assert.match(await text('result'), /mistókst/i);
+      await page.clock.fastForward(2000);
+      await page.focus('#test');
+      await page.keyboard.press('Enter');
+      assert.match(await text('result'), /stóðst/i);
+
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      assert.equal(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').media.length > 0), true);
+      assert.equal(await page.locator('#test').evaluate(element => element.matches(':focus-visible')), true);
+      assert.deepEqual(errors, []);
+
+      console.log(`${width} PASS`);
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
+})().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
