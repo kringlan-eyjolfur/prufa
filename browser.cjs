@@ -19,9 +19,11 @@ const fs = require('node:fs');
 
       const text = id => page.locator(`#${id}`).innerText();
       assert.equal(await page.locator('h1').innerText(), 'Kringlan – prufusíða');
-      assert.equal(await page.getByTestId('version').innerText(), 'v0.2.0');
+      assert.equal(await page.getByTestId('version').innerText(), 'v0.25');
       assert.equal(await page.getByTestId('source-commit').innerText(), `commit ${sourceCommit.slice(0, 7)}`);
       assert.equal(await page.getByText('Nú er komið árið 2027').isVisible(), true);
+      assert.equal(await page.getByRole('heading', { name: 'Útgáfupróf 0.25' }).isVisible(), true);
+      assert.equal(await page.getByRole('button', { name: 'Keyra útgáfupróf 0.25' }).isVisible(), true);
       assert.match(await text('clock'), /^23:59:/);
       assert.match(await text('date'), /9\. maí 2026/i);
 
@@ -41,16 +43,20 @@ const fs = require('node:fs');
       assert.equal(await page.locator('#theme').getAttribute('aria-pressed'), 'false');
 
       await page.click('#test');
-      assert.match(await text('result'), /stóðst/i);
+      assert.match(await text('result'), /^PASS · \d{2}:\d{2}:\d{2}$/);
       await page.evaluate(() => {
         document.querySelector('#clock').textContent = 'bad';
         document.querySelector('#test').click();
       });
-      assert.match(await text('result'), /mistókst/i);
+      assert.match(await text('result'), /^FAIL · \d{2}:\d{2}:\d{2}$/);
+      await page.evaluate(() => document.querySelector('#theme').setAttribute('aria-pressed', 'true'));
+      await page.click('#test');
+      assert.match(await text('result'), /^FAIL · \d{2}:\d{2}:\d{2}$/);
+      await page.evaluate(() => document.querySelector('#theme').setAttribute('aria-pressed', 'false'));
       await page.clock.fastForward(2000);
       await page.focus('#test');
       await page.keyboard.press('Enter');
-      assert.match(await text('result'), /stóðst/i);
+      assert.match(await text('result'), /^PASS · \d{2}:\d{2}:\d{2}$/);
 
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       assert.equal(await page.locator('#test').evaluate(element => element.matches(':focus-visible')), true);

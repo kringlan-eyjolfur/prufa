@@ -85,25 +85,26 @@ verkefnið er þróun stöðvuð og PR merkt `BLOCKED` þar til Eyjólfur samþy
 
 Prófið staðfestir:
 
-- `v0.2.0` og `Nú er komið árið 2027`;
+- `v0.25`, „Útgáfupróf 0.25“ og `Nú er komið árið 2027`;
 - klukku og dagsetningu `Atlantic/Reykjavik`;
 - miðnætti þegar dagur skipti;
 - þema með mús/lyklaborði;
-- raunverulegt pass/fail próf;
+- PASS/FAIL og keyrslutíma útgáfuprófsins, þar á meðal villur í klukku og þema;
 - focus-visible;
-- ekkert horizontal overflow við 320 px;
+- ekkert horizontal overflow við 320/1440 px;
+- reduced motion;
 - engar page errors eða network requests.
 
 ## Útgáfuhlið
 
 Útgáfa er ekki tilbúin nema öll skilyrði standist:
 
-- PR inniheldur aðeins afmarkaðan v0.2.0 umfang;
+- PR inniheldur aðeins afmarkaðan v0.25 umfang;
 - `Prufa CI` er grænt;
 - yfirferð hefur engin óleyst öryggis-, heimildar- eða gagnatap-atriði;
 - Eyjólfur samþykkir sameiningu og útgáfu;
 - eftir sameiningu er Pages build grænn;
-- `https://prufa.kringlan.is` sýnir `v0.2.0` og 2027-textann;
+- `https://prufa.kringlan.is` sýnir `v0.25` og 2027-textann;
 - HTTPS/CNAME eru enn óbreytt.
 
 ## Rollback
