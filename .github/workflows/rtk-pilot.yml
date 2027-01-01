@@ -1,0 +1,35 @@
+name: RTK cloud pilot
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/rtk-pilot.yml'
+      - 'scripts/setup-rtk.sh'
+      - 'scripts/measure-rtk.sh'
+      - 'docs/rtk-cloud.md'
+
+permissions:
+  contents: read
+
+jobs:
+  rtk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      RTK_TELEMETRY_DISABLED: '1'
+      RTK_RECALL: '0'
+      RTK_SUPPRESS_HOOK_WARNING: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 25
+      - name: Install verified RTK OSS
+        shell: bash
+        run: |
+          bash scripts/setup-rtk.sh "$RUNNER_TEMP/kringlan-rtk/bin"
+          echo "$RUNNER_TEMP/kringlan-rtk/bin" >> "$GITHUB_PATH"
+      - name: Compare real Git command outputs
+        shell: bash
+        run: bash scripts/measure-rtk.sh
