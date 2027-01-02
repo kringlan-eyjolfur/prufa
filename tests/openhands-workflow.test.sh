@@ -19,6 +19,14 @@ ruby -ryaml -e '
     "Copilot already owns this issue"
   )
 
+  abort "missing single-run gate" unless gate.fetch("run").include?(
+    "OpenHands already ran for this issue"
+  )
+  abort "missing existing-branch gate" unless gate.fetch("run").include?(
+    "already exists"
+  )
+  abort "runs for one issue are not queued" unless workflow.fetch("concurrency")["cancel-in-progress"] == false
+
   agent = steps.find { |step| step["id"] == "agent" }
   abort "OpenHands failure is not recoverable" unless agent["continue-on-error"] == true
   abort "OpenHands timeout is not bounded" unless agent["timeout-minutes"] == 17

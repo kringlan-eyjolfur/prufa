@@ -27,6 +27,11 @@ Repository secret:
 
 - `LLM_API_KEY`: API-lykill úr Claude Console. Eigandi setur hann inn sjálfur.
 
+Stilling undir **Settings > Actions > General > Workflow permissions**:
+
+- „Allow GitHub Actions to create and approve pull requests“ þarf að vera á, annars
+  getur keyrslan ekki stofnað PR.
+
 Repository variables:
 
 - `OPENHANDS_LLM_MODEL`: samþykkt Claude-líkan, skrifað `anthropic/<líkan>`;
@@ -73,7 +78,9 @@ timeout innan 25 mínútna jobs. Þannig hafa villu- og timeout-tilfell tíma ti
 
 Hvert Issue með PR eða núverandi Copilot úthlutun er ekki tekið aftur. Ný run með
 sömu merkingu stöðvast ef opið eða lokað PR vísar í `Issue #N`, eða `Copilot`
-er þegar úthlutað. Ef branchinn er þegar til staðar er ekki skrifað yfir hana.
+er þegar úthlutað. Merkingar ræsa hvert Issue aðeins einu sinni: ef OpenHands hefur
+þegar skráð móttöku, eða greinin `openhands/issue-N` er til, stöðvast keyrslan áður
+en líkan er kallað. Ef branchinn er þegar til staðar er ekki skrifað yfir hana.
 Notið `workflow_dispatch` með Issue-númeri sem eina örugga handvirka endurræsingu
 fyrir samþykkta bilun.
 
