@@ -27,6 +27,17 @@ ruby -ryaml -e '
   abort "verification failure is not recoverable" unless verify["continue-on-error"] == true
   abort "verification timeout is not bounded" unless verify["timeout-minutes"] == 2
 
+  abort "OpenHands does not run in the sandbox" unless agent.fetch("run").include?(
+    "scripts/openhands-sandbox.sh"
+  )
+  abort "agent files are not checked from the clean checkout" unless verify.fetch("run").include?(
+    "--collect"
+  )
+  keyed = steps.select { |step| step.to_s.include?("secrets.LLM_API_KEY") }
+  abort "the key is exposed to more steps" unless keyed.map { |step| step["id"] } == %w[config agent]
+  abort "the agent step has a GitHub token" if agent.fetch("env").key?("GH_TOKEN")
+  abort "test settings are used in the workflow" if workflow.to_s.include?("OPENHANDS_TEST_")
+
   handoff = steps.find do |step|
     step["name"] == "Hand off unsuccessful OpenHands run to Copilot"
   end

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -14,6 +15,8 @@ MAX_ISSUE_BYTES = 18_000
 ALLOWED_ROOT_FILES = {"index.html", "browser.cjs", "README.md"}
 ALLOWED_DIRECTORIES = ("docs/", "tests/")
 MAX_CHANGED_FILE_BYTES = 1_000_000
+# Left behind by Git and test tools; never copied out of the sandbox.
+IGNORED_DIRECTORIES = {".git", "node_modules", "__pycache__"}
 TRUSTED_BOT_AUTHORS = {"Copilot", "copilot-swe-agent[bot]"}
 
 
@@ -77,41 +80,82 @@ def load_issue(path: Path) -> dict[str, Any]:
     return issue
 
 
-def changed_paths() -> list[str]:
-    modified = subprocess.run(
-        ["git", "diff", "--name-only", "--relative", "HEAD"],
-        check=True,
-        text=True,
-        capture_output=True,
-    ).stdout.splitlines()
-    untracked = subprocess.run(
-        ["git", "ls-files", "--others", "--exclude-standard"],
-        check=True,
-        text=True,
-        capture_output=True,
-    ).stdout.splitlines()
-    return sorted(set(modified + untracked))
+def required_model() -> str:
+    model = os.getenv("OPENHANDS_LLM_MODEL", "").strip()
+    if not model.removeprefix("anthropic/") or not model.startswith("anthropic/"):
+        fail("OPENHANDS_LLM_MODEL must look like anthropic/<model>")
+    return model
 
 
-def verify_diff() -> list[str]:
-    paths = changed_paths()
-    if not paths:
-        fail("OpenHands produced no repository changes")
-    for raw_path in paths:
-        path_text = raw_path.strip()
-        path = Path(path_text)
-        if (
-            path.is_absolute()
-            or ".." in path.parts
-            or path_text not in ALLOWED_ROOT_FILES
-            and not path_text.startswith(ALLOWED_DIRECTORIES)
-        ):
-            fail(f"OpenHands changed a disallowed path: {path_text}")
+def read_agent_file(path: Path, name: str) -> bytes:
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode):
+        fail(f"OpenHands can only create ordinary files: {name}")
+    if info.st_size > MAX_CHANGED_FILE_BYTES:
+        fail(f"Changed file exceeds 1 MB: {name}")
+    return path.read_bytes()
+
+
+def agent_files(source: Path) -> dict[str, Path]:
+    """List everything the agent left, without using its Git metadata."""
+    found: dict[str, Path] = {}
+    for folder, directories, files in os.walk(source, followlinks=False):
+        base = Path(folder)
+        directories[:] = [
+            name
+            for name in directories
+            if name not in IGNORED_DIRECTORIES or (base / name).is_symlink()
+        ]
+        links = [name for name in directories if (base / name).is_symlink()]
+        for name in files + links:
+            path = base / name
+            found[path.relative_to(source).as_posix()] = path
+    return found
+
+
+def collect_changes(source: Path) -> list[str]:
+    """Copy allowed changes from the agent's folder into this clean checkout.
+
+    File contents are compared with the files checked out from main, so commits,
+    ignore rules or Git settings made by the agent cannot hide a change.
+    """
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z"], check=True, text=True, capture_output=True
+    ).stdout.split("\0")
+    original = {name for name in tracked if name}
+    found = agent_files(source)
+    if ".git" in found:
+        fail("OpenHands replaced the Git folder")
+
+    changes: dict[str, bytes | None] = {name: None for name in original - set(found)}
+    for name, path in found.items():
         if path.is_symlink():
-            fail(f"OpenHands cannot create a symbolic link: {path_text}")
-        if path.exists() and path.stat().st_size > MAX_CHANGED_FILE_BYTES:
-            fail(f"Changed file exceeds 1 MB: {path_text}")
-    return paths
+            fail(f"OpenHands cannot create a symbolic link: {name}")
+        if name in original and path.is_file():
+            if path.stat().st_size == Path(name).stat().st_size:
+                if path.read_bytes() == Path(name).read_bytes():
+                    continue
+        changes[name] = b""
+    if not changes:
+        fail("OpenHands produced no repository changes")
+
+    for name in changes:
+        if name not in ALLOWED_ROOT_FILES and not name.startswith(ALLOWED_DIRECTORIES):
+            fail(f"OpenHands changed a disallowed path: {name!r}")
+        if not name.isprintable():
+            fail(f"OpenHands used a disallowed file name: {name!r}")
+    for name in changes:
+        if name in found:
+            changes[name] = read_agent_file(found[name], name)
+
+    for name, content in changes.items():
+        target = Path(name)
+        if content is None:
+            target.unlink()
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(content)
+    return sorted(changes)
 
 
 def run_agent(issue: dict[str, Any]) -> None:
@@ -119,16 +163,16 @@ def run_agent(issue: dict[str, Any]) -> None:
     from openhands.tools.preset.default import get_default_agent
 
     api_key = os.environ.pop("LLM_API_KEY", "")
-    model = os.getenv("OPENHANDS_LLM_MODEL", "").strip()
+    model = required_model()
     if not api_key:
         fail("LLM_API_KEY is not configured")
-    if not model:
-        fail("OPENHANDS_LLM_MODEL is not configured")
 
     max_iterations = bounded_number("OPENHANDS_MAX_ITERATIONS", 30, 1, 50)
     max_output_tokens = bounded_number("OPENHANDS_MAX_OUTPUT_TOKENS", 6000, 512, 16_000)
     max_budget = bounded_budget()
-    base_url = os.getenv("OPENHANDS_LLM_BASE_URL", "").strip() or None
+    base_url = os.getenv("OPENHANDS_LLM_BASE_URL", "").strip()
+    if not base_url.startswith("http://127.0.0.1:"):
+        fail("OpenHands may only reach the model through the local key proxy")
 
     llm_config: dict[str, Any] = {
         "model": model,
@@ -138,9 +182,8 @@ def run_agent(issue: dict[str, Any]) -> None:
         "num_retries": 0,
         "timeout": 180,
         "max_output_tokens": max_output_tokens,
+        "base_url": base_url,
     }
-    if base_url:
-        llm_config["base_url"] = base_url
 
     llm = LLM(**llm_config)
     del api_key
@@ -174,17 +217,14 @@ Issue #{issue['number']}: {issue['title']}
         conversation.run()
     finally:
         cost = float(llm.metrics.accumulated_cost)
-        Path("/tmp/openhands-cost-usd").write_text(f"{cost:.6f}", encoding="ascii")
         conversation.close()
 
     print(f"OpenHands completed with SDK-reported cost: ${cost:.6f} USD")
-    paths = verify_diff()
-    print("Changed paths: " + ", ".join(paths))
 
 
 def main() -> None:
-    if len(sys.argv) == 2 and sys.argv[1] == "--verify-diff":
-        print("Allowed changed paths: " + ", ".join(verify_diff()))
+    if len(sys.argv) == 3 and sys.argv[1] == "--collect":
+        print("Allowed changed paths: " + ", ".join(collect_changes(Path(sys.argv[2]))))
         return
     if len(sys.argv) != 2:
         fail("Usage: openhands_issue_runner.py ISSUE_JSON")
