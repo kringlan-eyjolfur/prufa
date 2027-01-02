@@ -13,6 +13,14 @@ ruby -ryaml -e '
     "github.event.workflow_run.head_repository.full_name == github.repository"
   )
   steps = job.fetch("steps")
+  ci = steps.find { |step| step["id"] == "ci" }
+  abort "release does not confirm the CI run" unless ci.fetch("run").include?("prufa-ci.yml") &&
+    ci.fetch("run").include?(".head_repository.full_name == env.GITHUB_REPOSITORY")
+  abort "gates run before the CI run is confirmed" unless steps.index(ci) <
+    steps.index { |step| step["id"] == "gates" }
+  merge = steps.find { |step| step["id"] == "merge" }
+  abort "merge is not tied to the tested commit" unless merge.fetch("env").fetch("HEAD_SHA") ==
+    "${{ steps.ci.outputs.head_sha }}"
   verify = steps.find { |step| step["id"] == "verify" }
   abort "missing GH_TOKEN" unless verify.fetch("env").fetch("GH_TOKEN") == "${{ github.token }}"
   report = steps.find { |step| step["name"] == "Report release status" }

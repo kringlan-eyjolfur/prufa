@@ -130,6 +130,8 @@ jobs:
     if: needs.prepare.outputs.eligible == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    outputs:
+      head_sha: ${{ steps.pr.outputs.head_sha }}
     env:
       ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
       ISSUE_TITLE: ${{ needs.prepare.outputs.issue_title }}
@@ -279,7 +281,7 @@ jobs:
             --title "OpenHands: $ISSUE_TITLE" \
             --body-file "$RUNNER_TEMP/openhands-pr-body.md")
           gh workflow run prufa-ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
-          printf 'url=%s\n' "$pr_url" >> "$GITHUB_OUTPUT"
+          printf 'url=%s\nhead_sha=%s\n' "$pr_url" "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**PARTIAL — OpenHands opnaði PR.**
 
           $pr_url
@@ -306,3 +308,34 @@ jobs:
           Keyrsla: $run_url
 
           Engin sameining, Issue-lokun eða framleiðsluútgáfa var framkvæmd."
+
+  release:
+    needs: [prepare, run]
+    if: needs.run.outputs.head_sha != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Wait for CI and start the release check
+        id: start
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ needs.run.outputs.head_sha }}
+          ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
+        run: |
+          set -euo pipefail
+          for _ in {1..90}; do
+            ci=$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/prufa-ci.yml/runs" \
+              -f event=workflow_dispatch -f "head_sha=$HEAD_SHA" \
+              --jq '.workflow_runs[0] // empty | "\(.status) \(.conclusion) \(.id) \(.html_url)"')
+            read -r status conclusion run_id run_url <<<"$ci" || true
+            [ "$status" != completed ] || break
+            sleep 10
+          done
+          if [ "$status" = completed ] && [ "$conclusion" = success ]; then
+            # The release workflow checks every gate again before it merges.
+            gh workflow run auto-release.yml --repo "$GITHUB_REPOSITORY" --ref main -f "run_id=$run_id"
+            exit 0
+          fi
+          gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
+            --body "**BLOCKED — CI er ekki grænt, svo ekkert var gefið út.** Keyrsla: ${run_url:-fannst ekki}"
+          exit 1

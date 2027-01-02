@@ -4,8 +4,17 @@ on:
   workflow_run:
     workflows: [Prufa CI]
     types: [completed]
+  # GitHub sends no workflow_run event for CI that GITHUB_TOKEN started,
+  # so the OpenHands workflow starts the release itself.
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful Prufa CI run to release
+        required: true
+        type: string
 
 permissions:
+  actions: read
   contents: write
   issues: write
   pages: write
@@ -13,7 +22,10 @@ permissions:
 
 jobs:
   release:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -21,13 +33,30 @@ jobs:
         with:
           fetch-depth: 1
           ref: main
+      - name: Confirm the CI run
+        id: ci
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]] || { echo "Run ID must be a number"; exit 1; }
+          run_json=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID")
+          jq -e '
+            .path == ".github/workflows/prufa-ci.yml" and
+            .status == "completed" and .conclusion == "success" and
+            .head_repository.full_name == env.GITHUB_REPOSITORY
+          ' <<<"$run_json" >/dev/null || { echo "Run $RUN_ID is not a successful Prufa CI run here"; exit 1; }
+          jq -r '"run_id=\(.id)", "head_sha=\(.head_sha)", "head_branch=\(.head_branch)"' \
+            <<<"$run_json" >> "$GITHUB_OUTPUT"
       - name: Verify release gates
         id: gates
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_ID: ${{ steps.ci.outputs.run_id }}
+          HEAD_SHA: ${{ steps.ci.outputs.head_sha }}
+          HEAD_BRANCH: ${{ steps.ci.outputs.head_branch }}
         shell: bash
         run: |
           set -euo pipefail
@@ -145,7 +174,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ steps.gates.outputs.pr_number }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_SHA: ${{ steps.ci.outputs.head_sha }}
         shell: bash
         run: |
           set -euo pipefail
