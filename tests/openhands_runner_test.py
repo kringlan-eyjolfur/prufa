@@ -231,10 +231,46 @@ class ProxyTests(unittest.TestCase):
         cost = PROXY.usage_cost(prices, {"input_tokens": 50_000, "cache_read_input_tokens": 60_000})
         self.assertAlmostEqual(cost, 110_000 * 5e-6)
 
+    def test_openrouter_gets_bearer_key_and_reported_cost(self) -> None:
+        gateway = self.gateway(
+            prices={}, upstream=PROXY.OPENROUTER_UPSTREAM, openrouter=True
+        )
+        status, urlopen = self.send(gateway, {"output_tokens": 100, "cost": 0.002})
+        self.assertEqual(status, 200)
+        request = urlopen.call_args.args[0]
+        self.assertEqual(request.full_url, "https://openrouter.ai/api/v1/messages")
+        self.assertEqual(request.get_header("Authorization"), "Bearer real-key")
+        self.assertIsNone(request.get_header("X-api-key"))
+        self.assertAlmostEqual(gateway.cost, 0.002)
+
+    def test_openrouter_never_uses_the_claude_key(self) -> None:
+        settings = {"OPENHANDS_LLM_MODEL": "openrouter/a/b:free", "LLM_API_KEY": "claude-key"}
+        with tempfile.TemporaryDirectory() as folder:
+            with mock.patch.dict(os.environ, settings), mock.patch.object(sys, "argv", ["x", folder]):
+                os.environ.pop("OPENROUTER_API_KEY", None)
+                with self.assertRaisesRegex(SystemExit, "OPENROUTER_API_KEY is not configured"):
+                    PROXY.main()
+
     def test_unknown_price_stops_the_run(self) -> None:
         with mock.patch.dict(os.environ, {"OPENHANDS_TEST_PRICES": "{}"}):
             with self.assertRaisesRegex(SystemExit, "No known price"):
                 PROXY.load_prices("anthropic/unknown")
+
+
+class ModelTests(unittest.TestCase):
+    def test_accepts_claude_and_free_openrouter_models(self) -> None:
+        for model, name in (
+            ("anthropic/claude-test", "claude-test"),
+            ("openrouter/vendor/model-1.1:free", "vendor/model-1.1:free"),
+        ):
+            with mock.patch.dict(os.environ, {"OPENHANDS_LLM_MODEL": model}):
+                self.assertEqual(RUNNER.provider_model(RUNNER.required_model()), name)
+
+    def test_rejects_paid_openrouter_and_other_models(self) -> None:
+        for model in ("openrouter/vendor/model", "openrouter/model:free", "openai/gpt", ""):
+            with mock.patch.dict(os.environ, {"OPENHANDS_LLM_MODEL": model}):
+                with self.assertRaises(SystemExit):
+                    RUNNER.required_model()
 
 
 class LimitTests(unittest.TestCase):

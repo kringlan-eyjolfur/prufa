@@ -169,14 +169,18 @@ jobs:
         id: config
         env:
           GH_TOKEN: ${{ github.token }}
-          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_API_KEY: ${{ !startsWith(vars.OPENHANDS_LLM_MODEL, 'openrouter/') && secrets.LLM_API_KEY || '' }}
+          OPENROUTER_API_KEY: ${{ startsWith(vars.OPENHANDS_LLM_MODEL, 'openrouter/') && secrets.OPENROUTER_API_KEY || '' }}
         run: |
           set -euo pipefail
           gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
             --json number,title,state,author,labels,assignees,body > "$RUNNER_TEMP/openhands-issue.json"
 
           missing=""
-          [ -n "${LLM_API_KEY:-}" ] || missing="LLM_API_KEY"
+          case "$OPENHANDS_LLM_MODEL" in
+            openrouter/*) [ -n "${OPENROUTER_API_KEY:-}" ] || missing="OPENROUTER_API_KEY" ;;
+            *) [ -n "${LLM_API_KEY:-}" ] || missing="LLM_API_KEY" ;;
+          esac
           if [ -z "$OPENHANDS_LLM_MODEL" ]; then
             missing="${missing:+$missing, }OPENHANDS_LLM_MODEL"
           fi
@@ -198,7 +202,8 @@ jobs:
         continue-on-error: true
         timeout-minutes: 17
         env:
-          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_API_KEY: ${{ !startsWith(vars.OPENHANDS_LLM_MODEL, 'openrouter/') && secrets.LLM_API_KEY || '' }}
+          OPENROUTER_API_KEY: ${{ startsWith(vars.OPENHANDS_LLM_MODEL, 'openrouter/') && secrets.OPENROUTER_API_KEY || '' }}
         run: |
           set -euo pipefail
           # The key stays with a proxy; OpenHands runs as another user without it.

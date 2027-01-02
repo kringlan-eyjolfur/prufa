@@ -27,6 +27,7 @@ ræsir `Automatic release` sjálfur. Öll útgáfuhlið eru athuguð þar eins o
 Repository secret:
 
 - `LLM_API_KEY`: API-lykill úr Claude Console. Eigandi setur hann inn sjálfur.
+- `OPENROUTER_API_KEY`: aðeins ef nota á OpenRouter. Má aldrei fara í `LLM_API_KEY`.
 
 Stilling undir **Settings > Actions > General > Workflow permissions**:
 
@@ -35,7 +36,8 @@ Stilling undir **Settings > Actions > General > Workflow permissions**:
 
 Repository variables:
 
-- `OPENHANDS_LLM_MODEL`: samþykkt Claude-líkan, skrifað `anthropic/<líkan>`;
+- `OPENHANDS_LLM_MODEL`: samþykkt Claude-líkan, skrifað `anthropic/<líkan>`, eða
+  ókeypis OpenRouter-líkan, skrifað `openrouter/<framleiðandi>/<líkan>:free`;
 - `OPENHANDS_MAX_ITERATIONS`: 1–50, sjálfgefið 30;
 - `OPENHANDS_MAX_OUTPUT_TOKENS`: 512–16000, sjálfgefið 6000;
 - `OPENHANDS_MAX_BUDGET_USD`: stærra en 0 og mest 1.00, sjálfgefið 0.50.
@@ -43,6 +45,13 @@ Repository variables:
 Ef `LLM_API_KEY` eða `OPENHANDS_LLM_MODEL` vantar þarf ekki handvirka
 GitHub Actions endurræsingu: Issue fær Copilot handoff og verður áfram í opnu,
 rekjanlegu flæði. Enginn nýr API-lykill má bætast við án samþykkis eiganda.
+
+### Skipta á milli Claude og OpenRouter
+
+Aðeins `OPENHANDS_LLM_MODEL` ræður hvor þjónustan er notuð. Keyrslan fær bara lykil
+þeirrar þjónustu. Greiddum OpenRouter-líkönum er hafnað. Líkanið þarf að styðja
+verkfæri (tools). Engin sjálfvirk skipti verða á milli þjónustanna. Til að fara
+aftur á Claude er gamla gildið sett í breytuna.
 
 GitHub Models er ekki nothæft vegna þess að þjónustan var lögð niður 30. júlí
 2026.
@@ -55,7 +64,7 @@ ekki tokenið í umhverfi sínu. `checkout` geymir ekki Git skilríki. Workflow 
 `scripts/openhands-sandbox.sh` keyrir OpenHands sem notandann `openhands-agent`,
 án sudo og með gervilykil. Raunverulegi lykillinn er aðeins í
 `scripts/openhands_llm_proxy.py`, sem keyrir sem annar notandi og sendir
-fyrirspurnir áfram til Claude API. Milliliðurinn leyfir aðeins valda líkanið,
+fyrirspurnir áfram til Claude API eða OpenRouter. Milliliðurinn leyfir aðeins valda líkanið,
 telur kostnað og hafnar fyrirspurnum þegar `OPENHANDS_MAX_BUDGET_USD` er náð.
 Síðasta fyrirspurnin getur farið lítillega yfir mörkin. Ef verð líkansins er
 óþekkt fer keyrslan ekki af stað.
