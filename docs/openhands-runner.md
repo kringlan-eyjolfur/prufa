@@ -18,8 +18,9 @@ varaleið, ekki BLOCKED villutilvik.
 
 PR sem OpenHands opnar er myndaður með repository `GITHUB_TOKEN`. Slíkt PR ræsir
 ekki sjálfkrafa `pull_request` workflow, svo runnerinn ræsir `Prufa CI` skýrt með
-`workflow_dispatch` á réttu greininni og sama `HEAD_SHA`. CI completion ræsir
-gildandi sjálfvirka release-gate.
+`workflow_dispatch` á réttu greininni og sama `HEAD_SHA`. GitHub
+ræsir ekki `workflow_run` eftir slíka keyrslu, svo runnerinn bíður eftir grænu CI og
+ræsir `Automatic release` sjálfur. Öll útgáfuhlið eru athuguð þar eins og áður.
 
 ## Nauðsynlegar stillingar fyrir OpenHands
 

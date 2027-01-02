@@ -68,6 +68,8 @@ ruby -ryaml -e '
   abort "GITHUB_TOKEN-created PR does not trigger CI" unless pr.fetch("run").include?(
     "gh workflow run prufa-ci.yml"
   )
+  release = workflow.fetch("jobs").fetch("release").fetch("steps").first.fetch("run")
+  abort "green CI does not start the release" unless release.include?("gh workflow run auto-release.yml")
 ' .github/workflows/openhands.yml
 
 ruby -ryaml -e '
