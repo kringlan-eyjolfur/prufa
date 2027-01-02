@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Runs the real sandbox with a hostile stand-in for OpenHands and a local stand-in
 # for the Claude API. No real key and no model call. Needs passwordless sudo.
+# The stand-in key is always written in two parts, because the agent searches its
+# own copy of this file too.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -16,7 +18,7 @@ import http.server, json, sys
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         self.rfile.read(int(self.headers["content-length"]))
-        good = self.headers["x-api-key"] == "REAL-KEY-CANARY"
+        good = self.headers["x-api-key"] == "REAL-KEY-" + "CANARY"
         body = json.dumps({"usage": {"input_tokens": 1000, "output_tokens": 100}}).encode()
         self.send_response(200 if good else 401)
         self.send_header("content-length", str(len(body)))
@@ -41,7 +43,7 @@ git -C "$work/trusted" add --all
 git -C "$work/trusted" -c user.name=t -c user.email=t@example.com commit -qm test --allow-empty
 
 run_sandbox() {
-  LLM_API_KEY=REAL-KEY-CANARY OPENHANDS_LLM_MODEL=anthropic/claude-test \
+  LLM_API_KEY="REAL-KEY-""CANARY" OPENHANDS_LLM_MODEL=anthropic/claude-test \
     OPENHANDS_TEST_UPSTREAM="http://127.0.0.1:$(cat "$work/upstream-port")" \
     OPENHANDS_TEST_PRICES='{"input_cost_per_token": 1e-6, "output_cost_per_token": 5e-6}' \
     OPENHANDS_TEST_AGENT="$root/tests/fixtures/hostile_agent.py" \
