@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import stat
 import subprocess
 import sys
@@ -17,6 +18,7 @@ ALLOWED_DIRECTORIES = ("docs/", "tests/")
 MAX_CHANGED_FILE_BYTES = 1_000_000
 # Left behind by Git and test tools; never copied out of the sandbox.
 IGNORED_DIRECTORIES = {".git", "node_modules", "__pycache__"}
+OPENROUTER_PREFIX = "openrouter/"
 TRUSTED_BOT_AUTHORS = {"Copilot", "copilot-swe-agent[bot]"}
 
 
@@ -82,9 +84,18 @@ def load_issue(path: Path) -> dict[str, Any]:
 
 def required_model() -> str:
     model = os.getenv("OPENHANDS_LLM_MODEL", "").strip()
-    if not model.removeprefix("anthropic/") or not model.startswith("anthropic/"):
+    if model.startswith(OPENROUTER_PREFIX):
+        # Free models only, so this route can never add a cost.
+        if not re.fullmatch(r"openrouter/[\w.~-]+/[\w.-]+:free", model, re.ASCII):
+            fail("OpenRouter models must look like openrouter/<vendor>/<model>:free")
+    elif not model.removeprefix("anthropic/") or not model.startswith("anthropic/"):
         fail("OPENHANDS_LLM_MODEL must look like anthropic/<model>")
     return model
+
+
+def provider_model(model: str) -> str:
+    """Return the model name that the provider expects in the request."""
+    return model.removeprefix(OPENROUTER_PREFIX).removeprefix("anthropic/")
 
 
 def read_agent_file(path: Path, name: str) -> bytes:
@@ -175,7 +186,8 @@ def run_agent(issue: dict[str, Any]) -> None:
         fail("OpenHands may only reach the model through the local key proxy")
 
     llm_config: dict[str, Any] = {
-        "model": model,
+        # Both providers accept the Anthropic message format.
+        "model": f"anthropic/{provider_model(model)}",
         "api_key": api_key,
         "usage_id": f"prufa-issue-{issue['number']}",
         "drop_params": True,

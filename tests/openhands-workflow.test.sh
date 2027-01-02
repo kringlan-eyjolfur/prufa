@@ -43,6 +43,12 @@ ruby -ryaml -e '
   )
   keyed = steps.select { |step| step.to_s.include?("secrets.LLM_API_KEY") }
   abort "the key is exposed to more steps" unless keyed.map { |step| step["id"] } == %w[config agent]
+  keyed = steps.select { |step| step.to_s.include?("secrets.OPENROUTER_API_KEY") }
+  abort "the OpenRouter key is exposed to more steps" unless keyed.map { |step| step["id"] } == %w[config agent]
+  keyed.each do |step|
+    abort "both model keys can reach one run" unless step["env"]["LLM_API_KEY"].include?("!startsWith(") &&
+      step["env"]["OPENROUTER_API_KEY"].include?("{ startsWith(")
+  end
   abort "the agent step has a GitHub token" if agent.fetch("env").key?("GH_TOKEN")
   abort "test settings are used in the workflow" if workflow.to_s.include?("OPENHANDS_TEST_")
 

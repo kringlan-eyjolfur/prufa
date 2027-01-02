@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hold the Anthropic key outside the OpenHands sandbox and enforce the budget.
+"""Hold the model key outside the OpenHands sandbox and enforce the budget.
 
 Runs as the workflow user. OpenHands runs as another user with a placeholder key,
 so it cannot read this process. Only POST /v1/messages for one model is forwarded.
@@ -12,6 +12,7 @@ import os
 import re
 import sys
 import threading
+import time
 import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,6 +20,9 @@ from pathlib import Path
 from typing import Any
 
 UPSTREAM = "https://api.anthropic.com"
+OPENROUTER_UPSTREAM = "https://openrouter.ai/api"
+# Free OpenRouter models allow 20 requests a minute.
+OPENROUTER_INTERVAL_SECONDS = 3.1
 MAX_BODY_BYTES = 4_000_000
 FORWARDED_HEADERS = ("anthropic-version", "anthropic-beta")
 
@@ -82,6 +86,7 @@ class Gateway:
         max_requests: int,
         cost_file: Path,
         upstream: str = UPSTREAM,
+        openrouter: bool = False,
     ) -> None:
         self.api_key = api_key
         self.model = model
@@ -91,6 +96,8 @@ class Gateway:
         self.max_requests = max_requests
         self.cost_file = cost_file
         self.upstream = upstream.rstrip("/")
+        self.openrouter = openrouter
+        self.next_request = 0.0
         self.cost = 0.0
         self.requests = 0
         self.lock = threading.Lock()
@@ -100,7 +107,11 @@ class Gateway:
         self.cost_file.write_text(f"{self.cost:.6f}", encoding="ascii")
 
     def charge(self, usage: dict[str, Any]) -> None:
-        self.cost += usage_cost(self.prices, usage)
+        cost = usage.get("cost") if self.openrouter else None
+        if isinstance(cost, (int, float)) and cost > 0:
+            self.cost += cost
+        else:
+            self.cost += usage_cost(self.prices, usage)
         self.save_cost()
 
     def forward(self, raw: bytes, headers: dict[str, str]) -> tuple[int, bytes]:
@@ -123,6 +134,12 @@ class Gateway:
             if self.requests >= self.max_requests:
                 return error(403, "Request limit is reached")
             self.requests += 1
+            if self.openrouter:
+                time.sleep(max(0.0, self.next_request - time.monotonic()))
+                self.next_request = time.monotonic() + OPENROUTER_INTERVAL_SECONDS
+                key_header = {"authorization": f"Bearer {self.api_key}"}
+            else:
+                key_header = {"x-api-key": self.api_key}
             request = urllib.request.Request(
                 f"{self.upstream}/v1/messages",
                 data=raw,
@@ -130,8 +147,8 @@ class Gateway:
                 headers={
                     "content-type": "application/json",
                     "anthropic-version": "2023-06-01",
-                    **headers,
-                    "x-api-key": self.api_key,
+                    **{k: v for k, v in headers.items() if k.lower() in FORWARDED_HEADERS},
+                    **key_header,
                 },
             )
             try:
@@ -142,7 +159,7 @@ class Gateway:
             except OSError:
                 # The call may have been billed, so count the most output it could use.
                 self.charge({"output_tokens": tokens})
-                return error(502, "The Claude API could not be reached")
+                return error(502, "The model API could not be reached")
             try:
                 usage = json.loads(payload).get("usage") or {}
             except (ValueError, AttributeError):
@@ -186,25 +203,37 @@ def make_handler(gateway: Gateway) -> type[BaseHTTPRequestHandler]:
 
 def main() -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from openhands_issue_runner import bounded_budget, bounded_number, required_model
+    from openhands_issue_runner import (
+        OPENROUTER_PREFIX,
+        bounded_budget,
+        bounded_number,
+        provider_model,
+        required_model,
+    )
 
     if len(sys.argv) != 2:
         raise SystemExit("Usage: openhands_llm_proxy.py STATE_DIRECTORY")
     state = Path(sys.argv[1])
-    api_key = os.environ.pop("LLM_API_KEY", "")
-    if not api_key:
-        raise SystemExit("LLM_API_KEY is not configured")
     model = required_model()
+    openrouter = model.startswith(OPENROUTER_PREFIX)
+    # Each key has its own name, so one provider can never receive the other's key.
+    keys = {name: os.environ.pop(name, "") for name in ("LLM_API_KEY", "OPENROUTER_API_KEY")}
+    key_name = "OPENROUTER_API_KEY" if openrouter else "LLM_API_KEY"
+    api_key = keys[key_name]
+    if not api_key:
+        raise SystemExit(f"{key_name} is not configured")
     gateway = Gateway(
         api_key=api_key,
-        model=model.removeprefix("anthropic/"),
-        prices=load_prices(model),
+        model=provider_model(model),
+        prices={} if openrouter else load_prices(model),
         budget=bounded_budget(),
         max_output_tokens=bounded_number("OPENHANDS_MAX_OUTPUT_TOKENS", 6000, 512, 16_000),
         # Room for context summaries beside the agent's own steps.
         max_requests=bounded_number("OPENHANDS_MAX_ITERATIONS", 30, 1, 50) * 2,
         cost_file=state / "cost-usd",
-        upstream=os.getenv("OPENHANDS_TEST_UPSTREAM") or UPSTREAM,
+        upstream=os.getenv("OPENHANDS_TEST_UPSTREAM")
+        or (OPENROUTER_UPSTREAM if openrouter else UPSTREAM),
+        openrouter=openrouter,
     )
     server = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(gateway))
     ready = state / "port.tmp"

@@ -48,7 +48,7 @@ sudo install -m 644 "$agent_script" "$box/agent.py"
 "$python" "$root/scripts/openhands_llm_proxy.py" "$state" &
 proxy_pid=$!
 # Nothing started after this line needs the key.
-unset LLM_API_KEY
+unset LLM_API_KEY OPENROUTER_API_KEY
 for _ in {1..120}; do
   [ ! -f "$state/port" ] || break
   kill -0 "$proxy_pid" 2>/dev/null || { echo "The key proxy did not start" >&2; exit 1; }
