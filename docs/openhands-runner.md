@@ -25,12 +25,11 @@ gildandi sjálfvirka release-gate.
 
 Repository secret:
 
-- `LLM_API_KEY`: fyrirliggjandi samþykktur lykill fyrir OpenAI-samhæfan endapunkt.
+- `LLM_API_KEY`: API-lykill úr Claude Console. Eigandi setur hann inn sjálfur.
 
 Repository variables:
 
-- `OPENHANDS_LLM_MODEL`: valið og samþykkt líkan;
-- `OPENHANDS_LLM_BASE_URL`: valfrjáls base URL ef lykillinn notar annan endapunkt;
+- `OPENHANDS_LLM_MODEL`: samþykkt Claude-líkan, skrifað `anthropic/<líkan>`;
 - `OPENHANDS_MAX_ITERATIONS`: 1–50, sjálfgefið 30;
 - `OPENHANDS_MAX_OUTPUT_TOKENS`: 512–16000, sjálfgefið 6000;
 - `OPENHANDS_MAX_BUDGET_USD`: stærra en 0 og mest 1.00, sjálfgefið 0.50.
@@ -45,9 +44,20 @@ GitHub Models er ekki nothæft vegna þess að þjónustan var lögð niður 30.
 ## Öryggi og afmörkun
 
 Workflow notar aðeins `GITHUB_TOKEN` fyrir Issue/PR-aðgerðir og OpenHands fær
-ekki tokenið í umhverfi sínu. `LLM_API_KEY` er fjarlægður úr procesu umhverfinu
-eftir að LLM hluturinn hefur verið smíðaður. `checkout` geymir ekki Git
-skilríki. Workflow tekur raw Issue JSON sem gögn, ekki sem shell-kóða.
+ekki tokenið í umhverfi sínu. `checkout` geymir ekki Git skilríki. Workflow tekur raw Issue JSON sem gögn, ekki sem shell-kóða.
+
+`scripts/openhands-sandbox.sh` keyrir OpenHands sem notandann `openhands-agent`,
+án sudo og með gervilykil. Raunverulegi lykillinn er aðeins í
+`scripts/openhands_llm_proxy.py`, sem keyrir sem annar notandi og sendir
+fyrirspurnir áfram til Claude API. Milliliðurinn leyfir aðeins valda líkanið,
+telur kostnað og hafnar fyrirspurnum þegar `OPENHANDS_MAX_BUDGET_USD` er náð.
+Síðasta fyrirspurnin getur farið lítillega yfir mörkin. Ef verð líkansins er
+óþekkt fer keyrslan ekki af stað.
+
+Eftir keyrslu ber `openhands_issue_runner.py --collect` skrárnar saman við hreint
+eintak af `main` og afritar aðeins leyfðar breytingar. Git-saga og stillingar
+OpenHands eru ekki notaðar, svo commit getur ekki falið breytingu.
+`tests/openhands-sandbox.test.sh` sannreynir þetta í hverri CI-keyrslu.
 
 OpenHands hefur aðeins heimild til að breyta `index.html`, `browser.cjs`,
 `README.md`, `docs/` og `tests/`. Symlinks, skrár yfir 1 MB, `.github/`,
@@ -73,7 +83,7 @@ Copilot sjálfkrafa við.
 
 ## Sönnun og útgáfa
 
-Hver keyrsla birtir OpenHands móttöku, handoff eða SDK-kostnað, changed-file
+Hver keyrsla birtir OpenHands móttöku, handoff eða kostnað, changed-file
 lista, run-slóð og PR-slóð. `Prufa CI` og gildandi sjálfvirka útgáfuhlið sjá svo
 um próf, sameiningu og Pages staðfestingu. Workflow-skrár eru alltaf útilokaðar úr
 sjálfvirkri sameiningu og þurfa eigendayfirferð.

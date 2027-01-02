@@ -115,7 +115,6 @@ jobs:
       ISSUE_NUMBER: ${{ needs.prepare.outputs.issue_number }}
       ISSUE_TITLE: ${{ needs.prepare.outputs.issue_title }}
       OPENHANDS_LLM_MODEL: ${{ vars.OPENHANDS_LLM_MODEL }}
-      OPENHANDS_LLM_BASE_URL: ${{ vars.OPENHANDS_LLM_BASE_URL }}
       OPENHANDS_MAX_ITERATIONS: ${{ vars.OPENHANDS_MAX_ITERATIONS || 30 }}
       OPENHANDS_MAX_BUDGET_USD: ${{ vars.OPENHANDS_MAX_BUDGET_USD || 0.50 }}
       OPENHANDS_MAX_OUTPUT_TOKENS: ${{ vars.OPENHANDS_MAX_OUTPUT_TOKENS || 6000 }}
@@ -153,7 +152,7 @@ jobs:
         run: |
           set -euo pipefail
           gh issue view "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" \
-            --json number,title,state,author,labels,assignees,body > /tmp/openhands-issue.json
+            --json number,title,state,author,labels,assignees,body > "$RUNNER_TEMP/openhands-issue.json"
 
           missing=""
           [ -n "${LLM_API_KEY:-}" ] || missing="LLM_API_KEY"
@@ -166,7 +165,7 @@ jobs:
               --add-assignee '@copilot'
             gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**PARTIAL — OpenHands tók við, Copilot klárar útfærslu.**
 
-          Vantar $(printf '%s' "$missing") fyrir OpenHands líkanakallið, svo sameinaða sjálfvirka flæðið úthlutar verkefninu á Copilot `@copilot` án nýs lykils eða þjónustu. Keyrsla: $run_url"
+          Vantar $(printf '%s' "$missing") fyrir OpenHands líkanakallið, svo sameinaða sjálfvirka flæðið úthlutar verkefninu á Copilot \`@copilot\` án nýs lykils eða þjónustu. Keyrsla: $run_url"
             echo 'handoff=true' >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -181,7 +180,9 @@ jobs:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
         run: |
           set -euo pipefail
-          python scripts/openhands_issue_runner.py /tmp/openhands-issue.json
+          # The key stays with a proxy; OpenHands runs as another user without it.
+          bash scripts/openhands-sandbox.sh \
+            "$RUNNER_TEMP/openhands-issue.json" "$RUNNER_TEMP/openhands"
 
       - name: Verify allowed diff and repository checks
         id: verify
@@ -192,8 +193,8 @@ jobs:
         timeout-minutes: 2
         run: |
           set -euo pipefail
+          python scripts/openhands_issue_runner.py --collect "$RUNNER_TEMP/openhands/result"
           git diff --check
-          python scripts/openhands_issue_runner.py --verify-diff
 
       - name: Hand off unsuccessful OpenHands run to Copilot
         if: >-
@@ -209,7 +210,7 @@ jobs:
             --add-assignee '@copilot'
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**PARTIAL — OpenHands tók við en gat ekki klárað öruggt PR. Copilot heldur áfram.**
 
-          OpenHands keyrsla eða öryggisvörn brást, svo verkefninu var úthlutað á Copilot `@copilot` án nýs lykils eða þjónustu. Keyrsla: $run_url"
+          OpenHands keyrsla eða öryggisvörn brást, svo verkefninu var úthlutað á Copilot \`@copilot\` án nýs lykils eða þjónustu. Keyrsla: $run_url"
 
       - name: Create OpenHands pull request
         id: pr
@@ -228,7 +229,7 @@ jobs:
           fi
 
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-          cost=$(cat /tmp/openhands-cost-usd)
+          cost=$(cat "$RUNNER_TEMP/openhands/cost-usd")
           git config user.name "openhands[bot]"
           git config user.email "198982749+Copilot@users.noreply.github.com"
           git checkout -b "$branch"
@@ -238,15 +239,15 @@ jobs:
           git push origin "$branch"
 
           files=$(git diff --name-only main...HEAD | sed 's/^/- `/;s/$/`/')
-          cat > /tmp/openhands-pr-body.md <<EOF
+          cat > "$RUNNER_TEMP/openhands-pr-body.md" <<EOF
           Issue #$ISSUE_NUMBER
 
           OpenHands implementation from [run $GITHUB_RUN_ID]($run_url).
 
-          - Model: `$OPENHANDS_LLM_MODEL`
-          - SDK: `openhands-sdk==1.73.1`
-          - Reported model cost: `\$$cost USD`
-          - Runtime limits: $OPENHANDS_MAX_ITERATIONS iterations, `\$$OPENHANDS_MAX_BUDGET_USD` USD
+          - Model: \`$OPENHANDS_LLM_MODEL\`
+          - SDK: \`openhands-sdk==1.73.1\`
+          - Model cost: \`\$$cost USD\`
+          - Runtime limits: $OPENHANDS_MAX_ITERATIONS iterations, \`\$$OPENHANDS_MAX_BUDGET_USD\` USD
 
           Changed files:
           $files
@@ -257,14 +258,14 @@ jobs:
           pr_url=$(gh pr create --repo "$GITHUB_REPOSITORY" \
             --base main --head "$branch" \
             --title "OpenHands: $ISSUE_TITLE" \
-            --body-file /tmp/openhands-pr-body.md)
+            --body-file "$RUNNER_TEMP/openhands-pr-body.md")
           gh workflow run prufa-ci.yml --repo "$GITHUB_REPOSITORY" --ref "$branch"
           printf 'url=%s\n' "$pr_url" >> "$GITHUB_OUTPUT"
           gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "**PARTIAL — OpenHands opnaði PR.**
 
           $pr_url
 
-          Kóði og CI eiga eftir að sannreyna útgáfuna; Issue helst opið. Lýst módelkostnaður: `\$$cost USD`. Keyrsla: $run_url"
+          Kóði og CI eiga eftir að sannreyna útgáfuna; Issue helst opið. Líkanakostnaður: \`\$$cost USD\`. Keyrsla: $run_url"
 
       - name: Report failure
         if: failure()
