@@ -16,8 +16,8 @@ Hún er ekki staging fyrir Forms, Ticket, Azure eða Cloudflare.
 - Custom domain: `prufa.kringlan.is`
 - `CNAME`: verður alltaf `prufa.kringlan.is`
 - Hýsing: GitHub Pages
-- Útgáfa undir yfirferð: `v0.26`
-- Númer sýnilegt í síðu: `v0.26`
+- Útgáfa undir yfirferð: `v0.31`
+- Númer sýnilegt í síðu: `v0.31`
 - Source commit: birtur í síðunni út frá Pages build revision
 - Lokapróf: `Nú er komið árið 2027`
 
@@ -28,8 +28,9 @@ myndasafns, leturhýsingar, backend eða framleiðslulausnar.
 
 - Lifandi klukka og íslensk dagsetning í `Atlantic/Reykjavik`.
 - Aðgengileg stjórntæki, lyklaborðsfókus og ljós/dökk þema.
-- Gagnvirkt „Útgáfupróf 0.26“ sannreynir klukku, dagsetningu og þema og sýnir PASS/FAIL ásamt keyrslutíma.
+- Gagnvirkt „Útgáfupróf 0.31“ sannreynir klukku, dagsetningu og þema og sýnir PASS/FAIL ásamt keyrslutíma.
 - „Prófaðu heppnina 🍀“ velur eitt af 10 föstum, jákvæðum íslenskum skilaboðum staðbundið með mús, Enter eða Space og `aria-live` birtingu.
+- „Útgáfusaga“ sýnir fyrri útgáfur með dagsetningu og lýsingu. Ný útgáfa bætir við línu efst; prófið krefst þess að hún passi við útgáfunúmerið.
 - Responsive stjórnborð fyrir 320 px og skjáborð, með virðingu fyrir reduced motion.
 - Sýnir „Nú er komið árið 2027“, útgáfu og source commit.
 
@@ -62,6 +63,6 @@ AI-API, Azure, Cloudflare né annað backend. Síðan notar enga AI-köll.
 1. Yfirfara PR og græna GitHub Actions run.
 2. Samþykkja PR handvirkt ef breytingarnar fela í sér workflow eða stjórnunarskrár; aðrar leyfðar virkni-PR-a mega sameinast sjálfkrafa.
 3. Sameina í `main` aðeins eftir útgáfusamþykki.
-4. Staðfesta Pages build, HTTPS, `v0.26` og „Nú er komið árið 2027“ á léninu.
+4. Staðfesta Pages build, HTTPS, `v0.31` og „Nú er komið árið 2027“ á léninu.
 5. Við bilun opna rollback PR sem endurheimtir síðustu sannreyndu grænu útgáfu.
 6. Breyta aldrei DNS eða `CNAME` sem hluta af rollback.
