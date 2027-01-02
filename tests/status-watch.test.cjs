@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
-const { reconcile, MARKER, REPO, BRANCH, REQUIRED_STEPS } = require('../scripts/status-watch.cjs');
+const { reconcile, MARKER, REPO, ISSUE, VERSION, BRANCH, REQUIRED_STEPS } = require('../scripts/status-watch.cjs');
 
 const BASE = 'repos/' + REPO;
 const A = 'a'.repeat(40), B = 'b'.repeat(40), M = 'c'.repeat(40), OLD = 'd'.repeat(40);
@@ -25,7 +25,7 @@ function repair(pr, count, user = 'kringlan-eyjolfur', head = pr.head.sha) {
   return { id: 1, user: { login: user }, body: '<!-- prufa-repairs:v1 pr=' + pr.number + ' head=' + head + ' count=' + count + ' -->', created_at: AT, updated_at: AT };
 }
 function fixture() {
-  const pr = { number: 29, body: 'Refs #28', state: 'open', merged: false, created_at: AT, merge_commit_sha: null,
+  const pr = { number: 31, body: 'Refs #29', state: 'open', merged: false, created_at: AT, merge_commit_sha: null,
     head: { ref: BRANCH, sha: A, repo: { full_name: REPO } }, base: { ref: 'main', repo: { full_name: REPO } } };
   const initial = run(101);
   const data = { pr, issue: { state: 'open' }, main: OLD, runs: [initial], jobs: { 101: [job(initial)] }, comments: [repair(pr, 0)],
@@ -35,9 +35,9 @@ function fixture() {
     const u = new URL('https://api.github.com/' + path);
     const p = u.pathname.slice(1);
     if (method === 'GET') {
-      if (p === BASE + '/issues/28') return structuredClone(data.issue);
+      if (p === BASE + '/issues/29') return structuredClone(data.issue);
       if (p === BASE + '/pulls') return [structuredClone(data.pr)];
-      if (p === BASE + '/pulls/29') {
+      if (p === BASE + '/pulls/31') {
         data.prReads++;
         const recent = structuredClone(data.pr);
         if (data.changeOnRecheck && data.prReads > 1) recent.head.sha = B;
@@ -49,9 +49,9 @@ function fixture() {
         const id = Number(p.split('/').at(-2));
         return { jobs: structuredClone(data.jobs[id] || []) };
       }
-      if (p === BASE + '/issues/28/comments') return structuredClone(data.comments);
+      if (p === BASE + '/issues/29/comments') return structuredClone(data.comments);
     }
-    if (method === 'POST' && p === BASE + '/issues/28/comments') {
+    if (method === 'POST' && p === BASE + '/issues/29/comments') {
       const comment = { id: 1000 + data.comments.length, body: payload.body, user: { login: 'github-actions[bot]' } };
       data.comments.push(comment); data.writes.push(method); return structuredClone(comment);
     }
@@ -175,7 +175,7 @@ test('main CI, Pages and PR CI tracked separately, only exact merge SHA, never D
   assert.match(checkpoint(), /Staða: MERGE\/RELEASE/);
   assert.match(checkpoint(), /Pages deploy \| PASS/);
   assert.doesNotMatch(checkpoint(), /Staða: DONE/);
-  assert.match(checkpoint(), /lifandi v0.29/);
+  assert.match(checkpoint(), /lifandi v0.30/);
   assert.equal(await reconcile(api, main), 'unchanged: no comment write');
   assert.equal(data.comments.filter(c => c.body.startsWith(MARKER)).length, 1);
 });
@@ -185,7 +185,7 @@ test('untrusted fork, unrelated PR, closed issue and changing head fail closed',
   assert.equal(await reconcile(api, run(101, { head_repository: { full_name: 'outside/prufa' } })), 'skip: unrelated or stale workflow event');
   data.pr.body = 'Refs #99';
   assert.equal(await reconcile(api), 'skip: PR outside pilot scope');
-  data.pr.body = 'Refs #28';
+  data.pr.body = 'Refs #29';
   data.issue.state = 'closed';
   assert.equal(await reconcile(api), 'skip: pilot issue not open');
   data.issue.state = 'open'; data.prReads = 0; data.changeOnRecheck = true;
@@ -195,7 +195,7 @@ test('untrusted fork, unrelated PR, closed issue and changing head fail closed',
 
 test('concurrent workflow events are serialized and coalesced; human comments never edited', async () => {
   const workflow = fs.readFileSync('.github/workflows/status-watch.yml', 'utf8');
-  assert.match(workflow, /concurrency:\s*\n\s*group: prufa-status-watch-issue-28\s*\n\s*cancel-in-progress: false/);
+  assert.match(workflow, /concurrency:\s*\n\s*group: prufa-status-watch-issue-29\s*\n\s*cancel-in-progress: false/);
   assert.match(workflow, /ref: \$\{\{ github.sha \}\}/);
   assert.match(workflow, /issues: write/);
   assert.doesNotMatch(workflow, /(?:pull-requests|contents|actions|pages): write|pull_request_target/);
@@ -206,4 +206,34 @@ test('concurrent workflow events are serialized and coalesced; human comments ne
   assert.equal(await reconcile(api), 'unchanged: no comment write');
   assert.deepEqual(data.writes, ['POST']);
   assert.equal(data.comments.find(c => c.id === 2).body, MARKER + '\nnot bot data');
+});
+
+test('v0.30 is isolated from v0.29 branch, Issue and marker; only current checkpoint is written', async () => {
+  assert.equal(ISSUE, 29);
+  assert.equal(VERSION, 'v0.30');
+  assert.equal(BRANCH, 'codex/prufa-v0.30');
+  assert.equal(MARKER, '<!-- prufa-status-watch:v0.30 issue:29 -->');
+  const workflow = fs.readFileSync('.github/workflows/status-watch.yml', 'utf8');
+  assert.match(workflow, /branches: \[main, codex\/prufa-v0\.30\]/);
+  assert.match(workflow, /Reconcile Issue 29/);
+  assert.doesNotMatch(workflow, /v0\.29|issue-28|Issue 28/);
+  const { data, api, checkpoint } = fixture();
+  const previous = { id: 999, user: { login: 'github-actions[bot]' },
+    body: '<!-- prufa-status-watch:v0.29 issue:28 -->\nPrevious checkpoint' };
+  data.comments.push(previous);
+  const oldBranch = run(100, { head_branch: 'codex/prufa-v0.29' });
+  data.runs.push(oldBranch);
+  assert.equal(await reconcile(api, oldBranch), 'skip: unrelated or stale workflow event');
+  data.pr.body = 'Refs #28';
+  assert.equal(await reconcile(api), 'skip: PR outside pilot scope');
+  data.pr.body = 'Refs #29';
+  assert.match(await reconcile(api, data.runs[0]), /^created:/);
+  assert.match(checkpoint(), /Issue #29/);
+  assert.match(checkpoint(), /1\/4/);
+  assert.equal(await reconcile(api, data.runs[0]), 'unchanged: no comment write');
+  assert.deepEqual(data.writes, ['POST']);
+  assert.equal(data.comments.find(c => c.id === 999).body, previous.body);
+  assert.equal(data.requests.some(r => r.path.includes('/issues/28')), false);
+  assert.equal(data.requests.filter(r => r.method !== 'GET').every(r =>
+    r.method === 'POST' && r.path === BASE + '/issues/29/comments'), true);
 });

@@ -4,12 +4,14 @@ const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 
 const REPO = 'kringlan-eyjolfur/prufa';
-const ISSUE = 28;
-const BRANCH = 'codex/prufa-v0.29';
+const ISSUE = 29;
+const VERSION = 'v0.30';
+const BRANCH = 'codex/prufa-' + VERSION;
 const CI = 'Prufa CI';
 const PAGES = 'pages build and deployment';
 const BASE = 'repos/' + REPO;
-const MARKER = '<!-- prufa-status-watch:v0.29 issue:28 -->';
+const MARKER = '<!-- prufa-status-watch:' + VERSION + ' issue:' + ISSUE + ' -->';
+const ISSUE_REF = new RegExp('^Refs #' + ISSUE + '(?:\\s|$)', 'm');
 const OWNER = 'kringlan-eyjolfur';
 const BOT = 'github-actions[bot]';
 const REQUIRED_STEPS = [
@@ -29,7 +31,7 @@ function eligiblePR(pr) {
   if (!pr || !validId(pr.number) || !isSha(pr.head?.sha)) return false;
   return pr.base?.ref === 'main' && pr.base?.repo?.full_name === REPO &&
     pr.head?.ref === BRANCH && pr.head?.repo?.full_name === REPO &&
-    /^Refs #28(?:\s|$)/m.test(pr.body || '') &&
+    ISSUE_REF.test(pr.body || '') &&
     (pr.state === 'open' || (pr.merged === true && isSha(pr.merge_commit_sha)));
 }
 
@@ -115,7 +117,7 @@ function decision(pr, p, main, pages, attempts, repairs) {
   if (main.state === 'FAIL' || main.state === 'UNVERIFIED' || pages.state === 'FAIL' || pages.state === 'UNVERIFIED') {
     return ['BLOCKED', 'Main CI eða Pages óstaðfest/féll; greina viðeigandi run. Engin sjálfvirk rollback.'];
   }
-  if (main.state === 'PASS' && pages.state === 'PASS') return ['MERGE/RELEASE', 'Main CI og Pages staðfest; agent þarf lifandi v0.29/commit/virkni og rollback-viðmið áður en DONE er skráð.'];
+  if (main.state === 'PASS' && pages.state === 'PASS') return ['MERGE/RELEASE', 'Main CI og Pages staðfest; agent þarf lifandi ' + VERSION + '/commit/virkni og rollback-viðmið áður en DONE er skráð.'];
   return ['MERGE/RELEASE', 'Sameinað; bíða eftir main CI og Pages á release SHA.'];
 }
 
@@ -136,7 +138,7 @@ function makeCheckpoint(pr, p, main, pages, attempts, repair, currentMain) {
     '## Framhaldspunktur — sjálfvirkt GitHub Actions stöðueftirlit',
     '**Staða: ' + state + '** · Síðasta staðfesta breyting: ' + (stamps.at(-1) || 'óstaðfest'),
     '',
-    '- Agent: ChatGPT/Codex · GPT-6.2 (undirútgáfa óstaðfest) · ský; handvirkt val eiganda fyrir Issue #28.',
+    '- Agent: ChatGPT/Codex Cloud · GPT-6.2 (undirútgáfa óstaðfest) · handvirkt val eiganda fyrir Issue #' + ISSUE + '.',
     '- Branch: `' + BRANCH + '` · [PR #' + pr.number + '](' + url + '/pull/' + pr.number + ')',
     '- Head: `' + pr.head.sha + '` · release SHA: ' + (pr.merged ? '`' + pr.merge_commit_sha + '`' : 'óútgefið'),
     '- Núverandi main: ' + (currentMain ? '`' + currentMain + '`' : 'ekki lesið fyrr en merge'),
@@ -243,7 +245,7 @@ async function reconcile(request, trigger = null) {
   return 'created: checkpoint comment ' + result.id;
 }
 
-module.exports = { reconcile, eligiblePR, relevantRun, outcome, decision, readRepairCount, MARKER, REPO, BRANCH, REQUIRED_STEPS };
+module.exports = { reconcile, eligiblePR, relevantRun, outcome, decision, readRepairCount, MARKER, REPO, ISSUE, VERSION, BRANCH, REQUIRED_STEPS };
 
 if (require.main === module) {
   (async () => {
