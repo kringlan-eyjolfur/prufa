@@ -1,0 +1,41 @@
+name: Prufa status watch v0.29
+
+on:
+  workflow_run:
+    workflows: [Prufa CI, pages build and deployment]
+    types: [completed]
+    branches: [main, codex/prufa-v0.29]
+  workflow_dispatch:
+
+# One writer for the pilot. Coalesced pending events are safe: every run
+# reconciles current authoritative PR, CI and Pages state, not event order.
+concurrency:
+  group: prufa-status-watch-issue-28
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+  issues: write
+
+jobs:
+  reconcile:
+    if: >-
+      github.repository == 'kringlan-eyjolfur/prufa' &&
+      ((github.event_name == 'workflow_run' &&
+        github.event.workflow_run.head_repository.full_name == github.repository) ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # workflow_run github.sha is the trusted default-branch commit,
+          # NEVER a triggering PR SHA/artifact or executable PR content.
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Reconcile Issue 28 (no AI, no merge)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/status-watch.cjs
