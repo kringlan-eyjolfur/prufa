@@ -34,17 +34,20 @@
         button { min-height: 2.8rem; padding: .7rem 1rem; border: 2px solid var(--accent); border-radius: .75rem; background: var(--card); color: var(--text); font: inherit; font-weight: 750; cursor: pointer; }
         #test, #fortune, [data-theme-choice][aria-pressed="true"] { background: var(--accent); color: #fff; }
         button:hover { filter: brightness(.96); }
-        button:focus-visible { outline: 3px solid #00214f; outline-offset: 3px; }
+        button:focus-visible, #copy-fallback:focus-visible { outline: 3px solid #00214f; outline-offset: 3px; }
         #result { min-height: 1.6rem; margin: 0; color: var(--muted); font-weight: 700; }
         #result[data-state="pass"] { color: var(--accent); }
         #result[data-state="fail"] { color: #c52d42; }
+        .copy-panel { display: grid; gap: .5rem; }
+        #copy-result { margin: 0; color: var(--muted); font-weight: 700; }
+        #copy-fallback { width: 100%; max-width: 100%; padding: .75rem; resize: vertical; border: 1px solid var(--line); border-radius: .75rem; background: var(--card); color: var(--text); font: inherit; }
         .fortune-panel { display: grid; gap: .8rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
         #fortune-result { min-height: 3rem; margin: 0; display: grid; align-items: center; padding: .8rem 1rem; border-radius: .75rem; background: color-mix(in srgb, var(--accent-2) 32%, var(--card)); font-weight: 700; }
         #fortune-result.revealed { animation: fortune-reveal .28s ease-out; }
         @keyframes fortune-reveal { from { opacity: .2; transform: translateY(.35rem); } to { opacity: 1; transform: translateY(0); } }
         body[data-theme="night"] .eyebrow, body[data-theme="night"] #result[data-state="pass"] { color: #70d8ce; }
         body[data-theme="night"] #result[data-state="fail"] { color: #ff9eae; }
-        body[data-theme="night"] button:focus-visible { outline-color: #ffd166; }
+        body[data-theme="night"] button:focus-visible, body[data-theme="night"] #copy-fallback:focus-visible { outline-color: #ffd166; }
         @media (min-width: 52rem) { main { grid-template-columns: minmax(0, 1.6fr) minmax(18rem, .8fr); } }
         @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
     </style>
@@ -54,7 +57,7 @@
         <header>
             <h1>Kringlan – prufusíða</h1>
             <div class="release">
-                <span class="version" data-testid="version">v0.27</span>
+                <span class="version" data-testid="version">v0.28</span>
                 <span class="commit" data-testid="source-commit">commit {{ site.github.build_revision | slice: 0,7 }}</span>
             </div>
         </header>
@@ -62,9 +65,13 @@
             <section class="card clock-card" aria-labelledby="clock-label"><p class="eyebrow" id="clock-label">Tími á Íslandi</p><div id="clock" aria-live="off"></div><div id="date"></div></section>
             <section class="card status-card" aria-labelledby="test-title">
                 <p class="announcement">Nú er komið árið 2027</p>
-                <div><h2 id="test-title">Útgáfupróf 0.27</h2><p class="hint">Prófið sannreynir klukku, dagsetningu og þema í vafranum.</p></div>
-                <div><h3 id="theme-title">Veldu litaþema</h3><div class="controls" role="group" aria-labelledby="theme-title"><button type="button" data-theme-choice="night" aria-pressed="false">Nótt</button><button type="button" data-theme-choice="sand" aria-pressed="false">Sandur</button><button type="button" data-theme-choice="ocean" aria-pressed="true">Haf</button></div></div><div class="controls"><button id="test" type="button">Keyra útgáfupróf 0.27</button></div>
+                <div><h2 id="test-title">Útgáfupróf 0.28</h2><p class="hint">Prófið sannreynir klukku, dagsetningu og þema í vafranum.</p></div>
+                <div><h3 id="theme-title">Veldu litaþema</h3><div class="controls" role="group" aria-labelledby="theme-title"><button type="button" data-theme-choice="night" aria-pressed="false">Nótt</button><button type="button" data-theme-choice="sand" aria-pressed="false">Sandur</button><button type="button" data-theme-choice="ocean" aria-pressed="true">Haf</button></div></div><div class="controls"><button id="test" type="button">Keyra útgáfupróf 0.28</button><button id="copy-status" type="button">Afrita stöðu</button></div>
                 <p id="result" role="status" aria-live="polite"></p>
+                <div class="copy-panel">
+                    <p id="copy-result" role="status" aria-live="polite"></p>
+                    <textarea id="copy-fallback" rows="4" readonly hidden aria-label="Stöðuyfirlit til handvirkrar afritunar"></textarea>
+                </div>
                 <section class="fortune-panel" aria-labelledby="fortune-title">
                     <h3 id="fortune-title">Heppni Kringlunnar</h3>
                     <p class="hint">Fáðu eitt jákvætt skeyti, valið algjörlega í vafranum.</p>
@@ -80,6 +87,12 @@
         const themeButtons = [...document.querySelectorAll('[data-theme-choice]')];
         const testButton = document.getElementById('test');
         const resultElement = document.getElementById('result');
+        const versionElement = document.querySelector('[data-testid="version"]');
+        const commitElement = document.querySelector('[data-testid="source-commit"]');
+        const copyButton = document.getElementById('copy-status');
+        const copyResult = document.getElementById('copy-result');
+        const copyFallback = document.getElementById('copy-fallback');
+        let copying = false;
         const fortuneButton = document.getElementById('fortune');
         const fortuneResult = document.getElementById('fortune-result');
         const fortunes = [
@@ -124,6 +137,37 @@
             resultElement.dataset.state = passed ? 'pass' : 'fail';
             resultElement.textContent = `${passed ? 'PASS' : 'FAIL'} · ${testedAt}`;
         }
+        function statusText() {
+            const lines = ['Útgáfa: ' + versionElement.textContent.trim()];
+            const commit = commitElement?.textContent.trim().match(/^commit ([0-9a-f]{7,40})$/i);
+            if (commit && commitElement.getClientRects().length && getComputedStyle(commitElement).visibility === 'visible') {
+                lines.push('Commit: ' + commit[1]);
+            }
+            const theme = themeButtons.find(button => button.dataset.themeChoice === document.body.dataset.theme);
+            lines.push('Litaþema: ' + (theme ? theme.textContent.trim() : 'Óþekkt'));
+            const lastResult = resultElement.dataset.state;
+            lines.push('Útgáfupróf: ' + (lastResult === 'pass' ? 'PASS' : lastResult === 'fail' ? 'FAIL' : 'Ekki prófað'));
+            return lines.join('\n');
+        }
+        async function copyStatus() {
+            if (copying) return;
+            copying = true;
+            const summary = statusText();
+            try {
+                const clipboard = navigator.clipboard;
+                if (!clipboard || typeof clipboard.writeText !== 'function') throw new Error('Clipboard unavailable');
+                await clipboard.writeText(summary);
+                copyFallback.hidden = true;
+                copyFallback.value = '';
+                copyResult.textContent = 'Staða afrituð á klemmuspjald.';
+            } catch {
+                copyFallback.value = summary;
+                copyFallback.hidden = false;
+                copyResult.textContent = 'Ekki tókst að afrita sjálfkrafa. Veldu og afritaðu textann hér fyrir neðan.';
+            } finally {
+                copying = false;
+            }
+        }
         function revealFortune() {
             const index = Math.floor(Math.random() * fortunes.length);
             fortuneResult.classList.remove('revealed');
@@ -132,6 +176,7 @@
         }
         themeButtons.forEach(button => button.addEventListener('click', () => setTheme(button.dataset.themeChoice)));
         testButton.addEventListener('click', testRelease);
+        copyButton.addEventListener('click', copyStatus);
         fortuneButton.addEventListener('click', revealFortune);
         setTheme('ocean');
         setInterval(updateClock, 1000);
