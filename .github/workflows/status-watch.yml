@@ -1,16 +1,16 @@
-name: Prufa status watch v0.29
+name: Prufa status watch v0.30
 
 on:
   workflow_run:
     workflows: [Prufa CI, pages build and deployment]
     types: [completed]
-    branches: [main, codex/prufa-v0.29]
+    branches: [main, codex/prufa-v0.30]
   workflow_dispatch:
 
 # One writer for the pilot. Coalesced pending events are safe: every run
 # reconciles current authoritative PR, CI and Pages state, not event order.
 concurrency:
-  group: prufa-status-watch-issue-28
+  group: prufa-status-watch-issue-29
   cancel-in-progress: false
 
 permissions:
@@ -35,7 +35,7 @@ jobs:
           # NEVER a triggering PR SHA/artifact or executable PR content.
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Reconcile Issue 28 (no AI, no merge)
+      - name: Reconcile Issue 29 (no AI, no merge)
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/status-watch.cjs
