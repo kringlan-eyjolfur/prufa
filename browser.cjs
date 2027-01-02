@@ -19,17 +19,19 @@ const fs = require('node:fs');
 
       const text = id => page.locator(`#${id}`).innerText();
       assert.equal(await page.locator('h1').innerText(), 'Kringlan – prufusíða');
-      assert.equal(await page.getByTestId('version').innerText(), 'v0.32');
+      assert.equal(await page.getByTestId('version').innerText(), 'v0.33');
       assert.equal(await page.getByTestId('source-commit').innerText(), `commit ${sourceCommit.slice(0, 7)}`);
       assert.equal(await page.getByText('Nú er komið árið 2027').isVisible(), true);
+      assert.equal(await page.locator('footer').getByText('Þessi síða er uppfærð af OpenHands með Claude.', { exact: true }).isVisible(), true);
       assert.equal(await page.getByRole('heading', { name: 'Útgáfupróf 0.31' }).isVisible(), true);
       assert.equal(await page.getByRole('button', { name: 'Keyra útgáfupróf 0.31' }).isVisible(), true);
       const history = page.getByRole('list', { name: 'Útgáfusaga' });
       assert.equal(await page.getByRole('heading', { name: 'Útgáfusaga' }).isVisible(), true);
       assert.deepEqual(await history.locator('.history-version').allInnerTexts(),
-        ['v0.32', 'v0.31', 'v0.30', 'v0.29', 'v0.28', 'v0.27', 'v0.26', 'v0.25', 'v0.2.0', 'v0.1.0']);
+        ['v0.33', 'v0.32', 'v0.31', 'v0.30', 'v0.29', 'v0.28', 'v0.27', 'v0.26', 'v0.25', 'v0.2.0', 'v0.1.0']);
       // The newest entry must always match the visible release number.
       assert.equal(await history.locator('.history-version').first().innerText(), await page.getByTestId('version').innerText());
+      assert.equal(await history.getByText('Lína um OpenHands neðst á síðunni.', { exact: true }).isVisible(), true);
       for (const item of await history.getByRole('listitem').all()) {
         assert.equal(await item.isVisible(), true);
         assert.match(await item.locator('time').getAttribute('datetime'), /^\d{4}-\d{2}-\d{2}$/);
@@ -62,7 +64,7 @@ const fs = require('node:fs');
       const copyButton = page.getByRole('button', { name: 'Afrita stöðu' });
       const copyFallback = page.getByRole('textbox', { name: 'Stöðuyfirlit til handvirkrar afritunar' });
       const expectedStatus = (theme, lastResult, includeCommit = true) =>
-        ['Útgáfa: v0.32', ...(includeCommit ? ['Commit: ' + sourceCommit.slice(0, 7)] : []),
+        ['Útgáfa: v0.33', ...(includeCommit ? ['Commit: ' + sourceCommit.slice(0, 7)] : []),
           'Litaþema: ' + theme, 'Útgáfupróf: ' + lastResult].join('\n');
       const assertCopied = async expected => {
         await page.getByText('Staða afrituð á klemmuspjald.', { exact: true }).waitFor({ state: 'visible' });
