@@ -95,6 +95,25 @@ jobs:
             exit 0
           fi
 
+          if gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/openhands/issue-$issue_number" \
+            | jq -e --arg ref "refs/heads/openhands/issue-$issue_number" 'any(.[]; .ref == $ref)' >/dev/null; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "Branch openhands/issue-$issue_number already exists"
+            exit 0
+          fi
+
+          # Opening an issue with labels sends one event per label as well. Runs for one
+          # issue wait for each other, so later ones see the first run's comment here.
+          if [ "$GITHUB_EVENT_NAME" = issues ]; then
+            accepted=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$issue_number/comments" \
+              --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("**OpenHands móttekið.**"))) | .id')
+            if [ -n "$accepted" ]; then
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              echo "OpenHands already ran for this issue; use workflow_dispatch to retry"
+              exit 0
+            fi
+          fi
+
           body_bytes=$(jq -r '.body // ""' <<<"$issue_json" | wc -c)
           if [ "$body_bytes" -gt 18000 ]; then
             echo "eligible=false" >> "$GITHUB_OUTPUT"
