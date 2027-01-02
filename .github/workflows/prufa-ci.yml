@@ -26,6 +26,8 @@ jobs:
           bash tests/openhands-workflow.test.sh
       - name: Test OpenHands runner guards
         run: python -m unittest discover -s tests -p 'openhands_runner_test.py' -v
+      - name: Test status watcher
+        run: node --test tests/status-watch.test.cjs
       - name: Install Edge only when unavailable
         shell: bash
         run: |
